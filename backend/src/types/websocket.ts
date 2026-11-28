@@ -13,7 +13,7 @@ export interface FriendPresence {
   profilePath: string | null;
   status: PresenceStatus;
   leetcodeProblem: string | null; // problem slug, e.g. "two-sum"
-  lastSeen: string | null; // ISO timestamp of last disconnect (null if online / unknown)
+  lastSeen: string | null; // ISO timestamp of last disconnect
 }
 
 export interface WebsocketElement {

@@ -8,7 +8,7 @@ import {
   ServerMessage,
   UserId,
 } from '../types/websocket';
-import { getUserInfo, getFriendList } from './db-access';
+import { getUserInfo, getFriendList, saveLastSeen } from './db-access';
 
 const PROBLEM_SLUG_REGEX = /^[a-z0-9-]{1,100}$/;
 
@@ -17,6 +17,7 @@ let nextConnectionId = 1;
 type PresenceDependencies = {
   getUserInfo: typeof getUserInfo;
   getFriendList: typeof getFriendList;
+  saveLastSeen: typeof saveLastSeen;
 };
 
 function parseClientMessage(value: unknown): ClientMessage | null {
@@ -49,6 +50,7 @@ function presenceOf(user: {
   id: UserId;
   username: string;
   profilePath: string | null;
+  lastSeen: Date | null;
 }): FriendPresence {
   const entry = websocketMap[user.id];
   if (entry) return { ...entry.presence };
@@ -59,7 +61,7 @@ function presenceOf(user: {
     profilePath: user.profilePath,
     status: 'offline',
     leetcodeProblem: null,
-    lastSeen: null,
+    lastSeen: user.lastSeen?.toISOString() ?? null,
   };
 }
 
@@ -104,7 +106,7 @@ export async function notifyNewFriendship(uidA: UserId, uidB: UserId) {
 
 export function createPresenceHandler(
   userId: UserId,
-  dependencies: PresenceDependencies = { getUserInfo, getFriendList }
+  dependencies: PresenceDependencies = { getUserInfo, getFriendList, saveLastSeen }
 ) {
   const connectionId = nextConnectionId++;
   // Latest problem reported by the client; may arrive before onOpen finishes.
@@ -150,7 +152,7 @@ export function createPresenceHandler(
           profilePath: user.profilePath,
           status: leetcodeProblem ? 'solving' : 'online',
           leetcodeProblem,
-          lastSeen: null,
+          lastSeen: user.lastSeen?.toISOString() ?? null,
         },
       };
       ready = true;
@@ -208,6 +210,12 @@ export function createPresenceHandler(
 
       const entry = websocketMap[userId]!;
       delete websocketMap[userId];
+      const lastSeen = new Date();
+      try {
+        await dependencies.saveLastSeen(userId, lastSeen);
+      } catch (error) {
+        console.error('Failed to save last seen:', error);
+      }
 
       await broadcastToFriends(
         userId,
@@ -215,7 +223,7 @@ export function createPresenceHandler(
           ...entry.presence,
           status: 'offline',
           leetcodeProblem: null,
-          lastSeen: null,
+          lastSeen: lastSeen.toISOString(),
         },
         dependencies.getFriendList
       );

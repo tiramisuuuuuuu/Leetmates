@@ -113,7 +113,7 @@ function Friend({ data, assetPrefix, now }: { data: FriendPresence; assetPrefix:
           <div className="text-[10.5px] text-ink/60">browsing LeetCode</div>
         ) : (
           <div className="text-[10.5px] text-ink/40">
-            {data.lastSeen ? `last seen ${formatLastSeen(data.lastSeen, now)}` : 'offline'}
+            {data.lastSeen ? `last seen ${formatLastSeen(data.lastSeen, now)}` : 'last seen unavailable'}
           </div>
         )}
       </div>

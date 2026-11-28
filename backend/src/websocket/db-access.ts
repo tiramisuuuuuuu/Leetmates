@@ -8,7 +8,8 @@ export async function getUserInfo(uid: UserId) {
     .select({
       id: usersTable.id,
       username: usersTable.username,
-      profilePath: usersTable.profilePath
+      profilePath: usersTable.profilePath,
+      lastSeen: usersTable.lastSeen
     })
     .from(usersTable)
     .where(eq(usersTable.id, uid))
@@ -35,8 +36,13 @@ export async function getFriendList(uid: UserId) {
     .select({
       id: usersTable.id,
       username: usersTable.username,
-      profilePath: usersTable.profilePath
+      profilePath: usersTable.profilePath,
+      lastSeen: usersTable.lastSeen
     })
     .from(usersTable)
     .where(inArray(usersTable.id, friendIds));
+}
+
+export async function saveLastSeen(uid: UserId, lastSeen: Date) {
+  await db.update(usersTable).set({ lastSeen }).where(eq(usersTable.id, uid));
 }
