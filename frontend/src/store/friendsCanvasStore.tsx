@@ -1,6 +1,4 @@
 import { create } from "zustand";
-import type { Friend } from "../types/friend";
-
 type Pair<K, V> = [K, V];
 
 interface FriendsCanvasState {
@@ -10,7 +8,7 @@ interface FriendsCanvasState {
   addFriend: (uid: string) => void;
   removeFriend: (uid: string) => void;
   clearFriends: () => void;
-  initFriends: (friends: Friend[]) => void;
+  initFriends: (friendIds: string[]) => void;
 }
 
 const INITIAL_X = 0;
@@ -81,7 +79,7 @@ export const useFriendsCanvas = create<FriendsCanvasState>()((set, get) => ({
       worldPositions: [],
       latestX: INITIAL_X,
     }),
-  initFriends: (friends: Friend[]) => {
+  initFriends: (friendIds: string[]) => {
     const friendsDict: Record<string, number> = { ...get().friendToIndex }; // previous list might contain "self"
     const worldPositions = [...get().worldPositions];
     let latestX = get().latestX;
@@ -89,9 +87,7 @@ export const useFriendsCanvas = create<FriendsCanvasState>()((set, get) => ({
       latestX = INITIAL_X - MIN_GAP + 80;
     }
 
-    for (const friend of friends) {
-      const uid = friend.id;
-
+    for (const uid of friendIds) {
       if (Object.hasOwn(friendsDict, uid)) {
         continue;
       }

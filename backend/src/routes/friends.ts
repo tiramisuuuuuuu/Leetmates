@@ -188,7 +188,7 @@ friendRoutes.get('/incoming-requests', async (c) => {
 friendRoutes.get('/', async (c) => {
   const id = c.get('uid');
 
-  let friends = await db
+  const friends = await db
     .select({
       id: usersTable.id,
       username: usersTable.username,
@@ -210,13 +210,6 @@ friendRoutes.get('/', async (c) => {
       END`
     )
     .where(or(eq(friendsTable.user1Id, id), eq(friendsTable.user2Id, id)));
-
-  friends = friends.map((friend) => ({
-    ...friend,
-    onLeetcode: false,
-    leetcodeProblem: null,
-    lastActive: '1 hr ago',
-  }));
 
   return c.json(friends, 200);
 });
