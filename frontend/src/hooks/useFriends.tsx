@@ -6,7 +6,7 @@ import { useFriendsCanvas } from "../store/friendsCanvasStore";
 import { usePresence } from "../store/presenceStore";
 
 export function useFriends() {
-  const initFriends = useFriendsCanvas((state) => state.initFriends);
+  const syncFriends = useFriendsCanvas((state) => state.syncFriends);
   const presenceFriends = usePresence((state) => state.friends);
 
   const { data: friends } = useQuery({
@@ -36,12 +36,12 @@ export function useFriends() {
   });
 
   useEffect(() => {
-    initFriends(
+    syncFriends(
       presenceFriends
         .filter((friend) => friend.status !== "offline")
         .map((friend) => friend.uid),
     );
-  }, [initFriends, presenceFriends]);
+  }, [syncFriends, presenceFriends]);
 
   return friends ?? {};
 }

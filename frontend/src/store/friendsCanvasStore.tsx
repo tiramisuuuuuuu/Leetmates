@@ -1,4 +1,5 @@
 import { create } from "zustand";
+
 type Pair<K, V> = [K, V];
 
 interface FriendsCanvasState {
@@ -8,95 +9,90 @@ interface FriendsCanvasState {
   addFriend: (uid: string) => void;
   removeFriend: (uid: string) => void;
   clearFriends: () => void;
-  initFriends: (friendIds: string[]) => void;
+  syncFriends: (friendIds: string[]) => void;
 }
 
 const INITIAL_X = 0;
 const MIN_Y = 170;
-const MIN_GAP = 230;
+const START_X = 80;
+const SLOT_GAP = 280;
 
 function randomY() {
   return Math.floor(Math.random() * 80) + MIN_Y;
+}
+
+function compactPositions(positions: Pair<string, number[]>[]) {
+  return positions.map(
+    ([uid, [, y]], index) =>
+      [uid, [START_X + index * SLOT_GAP, y]] as Pair<string, number[]>,
+  );
+}
+
+function indexPositions(positions: Pair<string, number[]>[]) {
+  return Object.fromEntries(positions.map(([uid], index) => [uid, index]));
+}
+
+function latestPositionX(positions: Pair<string, number[]>[]) {
+  return positions.length ? positions[positions.length - 1][1][0] : INITIAL_X;
 }
 
 export const useFriendsCanvas = create<FriendsCanvasState>()((set, get) => ({
   friendToIndex: {},
   worldPositions: [],
   latestX: INITIAL_X,
-  addFriend: (uid: string) => {
-    if (Object.hasOwn(get().friendToIndex, uid)) {
-      return;
-    }
+  addFriend: (uid) => {
+    const { friendToIndex, worldPositions } = get();
+    if (Object.hasOwn(friendToIndex, uid)) return;
 
-    const friendsDict: Record<string, number> = { ...get().friendToIndex };
-    const worldPositions = [...get().worldPositions];
-    let latestX = get().latestX;
-    if (latestX == INITIAL_X) {
-      latestX = INITIAL_X - MIN_GAP + 80;
-    }
-
-    friendsDict[uid] = worldPositions.length;
-    const randomX = latestX + Math.floor(Math.random() * 100) + MIN_GAP;
-    worldPositions.push([uid, [randomX, randomY()]]);
+    const positions = compactPositions([
+      ...worldPositions,
+      [uid, [0, randomY()]],
+    ]);
     set({
-      friendToIndex: friendsDict,
-      worldPositions,
-      latestX: randomX,
+      friendToIndex: indexPositions(positions),
+      worldPositions: positions,
+      latestX: latestPositionX(positions),
     });
   },
-  removeFriend: (uid: string) => {
+  removeFriend: (uid) => {
     const { friendToIndex, worldPositions } = get();
+    if (!Object.hasOwn(friendToIndex, uid)) return;
 
-    if (!Object.hasOwn(friendToIndex, uid)) {
-      return;
-    }
-
-    const idx = friendToIndex[uid];
-
-    const updatedPositions = [...worldPositions];
-    updatedPositions.splice(idx, 1);
-
-    const updatedDict: Record<string, number> = {};
-
-    updatedPositions.forEach(([friendUid], index) => {
-      updatedDict[friendUid] = index;
-    });
-
-    const latestX =
-      updatedPositions.length > 0
-        ? updatedPositions[updatedPositions.length - 1][1][0]
-        : INITIAL_X;
-
+    const positions = compactPositions(
+      worldPositions.filter(([id]) => id !== uid),
+    );
     set({
-      friendToIndex: updatedDict,
-      worldPositions: updatedPositions,
-      latestX,
+      friendToIndex: indexPositions(positions),
+      worldPositions: positions,
+      latestX: latestPositionX(positions),
     });
   },
   clearFriends: () =>
+    set({ friendToIndex: {}, worldPositions: [], latestX: INITIAL_X }),
+  syncFriends: (friendIds) => {
+    const { worldPositions } = get();
+    const activeIds = new Set(friendIds);
+    const positions = worldPositions.filter(
+      ([uid]) => uid === "self" || activeIds.has(uid),
+    );
+    const existingIds = new Set(positions.map(([uid]) => uid));
+
+    for (const uid of activeIds) {
+      if (!existingIds.has(uid)) positions.push([uid, [0, randomY()]]);
+    }
+
+    if (
+      positions.length === worldPositions.length &&
+      positions.every(([uid], index) => uid === worldPositions[index][0])
+    ) {
+      return;
+    }
+
+    const compacted = compactPositions(positions);
     set({
-      friendToIndex: {},
-      worldPositions: [],
-      latestX: INITIAL_X,
-    }),
-  initFriends: (friendIds: string[]) => {
-    const friendsDict: Record<string, number> = { ...get().friendToIndex }; // previous list might contain "self"
-    const worldPositions = [...get().worldPositions];
-    let latestX = get().latestX;
-    if (latestX == INITIAL_X) {
-      latestX = INITIAL_X - MIN_GAP + 80;
-    }
-
-    for (const uid of friendIds) {
-      if (Object.hasOwn(friendsDict, uid)) {
-        continue;
-      }
-
-      friendsDict[uid] = worldPositions.length;
-      latestX = latestX + Math.floor(Math.random() * 100) + MIN_GAP;
-      worldPositions.push([uid, [latestX, randomY()]]);
-    }
-
-    set({ friendToIndex: friendsDict, worldPositions, latestX });
+      friendToIndex: indexPositions(compacted),
+      worldPositions: compacted,
+      latestX: latestPositionX(compacted),
+    });
   },
 }));
