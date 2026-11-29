@@ -191,7 +191,9 @@ export default function FriendsCanvas() {
   const addUser = useFriendsCanvas((state) => state.addFriend);
   const removeUser = useFriendsCanvas((state) => state.removeFriend);
   const worldPositions = useFriendsCanvas((state) => state.worldPositions);
-  const presenceById = new Map(presenceFriends.map((presence) => [presence.uid, presence]));
+  const presenceById = new Map(
+    presenceFriends.map((presence) => [presence.uid, presence]),
+  );
 
   // sanity check to ensure worldPositions and friends agree
   const displayData = worldPositions.filter(

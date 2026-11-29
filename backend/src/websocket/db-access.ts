@@ -9,7 +9,7 @@ export async function getUserInfo(uid: UserId) {
       id: usersTable.id,
       username: usersTable.username,
       profilePath: usersTable.profilePath,
-      lastSeen: usersTable.lastSeen
+      lastSeen: usersTable.lastSeen,
     })
     .from(usersTable)
     .where(eq(usersTable.id, uid))
@@ -37,7 +37,7 @@ export async function getFriendList(uid: UserId) {
       id: usersTable.id,
       username: usersTable.username,
       profilePath: usersTable.profilePath,
-      lastSeen: usersTable.lastSeen
+      lastSeen: usersTable.lastSeen,
     })
     .from(usersTable)
     .where(inArray(usersTable.id, friendIds));

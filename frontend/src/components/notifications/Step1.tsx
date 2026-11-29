@@ -34,11 +34,11 @@ export default function SubscribePush({
       </button>
 
       <button
-          onClick={() => closeModal()}
-          className="text-xs text-clay font-semibold underline underline-offset-2"
-        >
-          No thanks
-        </button>
+        onClick={() => closeModal()}
+        className="text-xs text-clay font-semibold underline underline-offset-2"
+      >
+        No thanks
+      </button>
     </div>
   );
 }
