@@ -1,10 +1,16 @@
 import { db } from '../db';
 import { usersTable, friendsTable } from '../db/schema';
 import { eq, or, inArray } from 'drizzle-orm';
+import type { UserId } from '../types/websocket';
 
-export async function getUserInfo(uid: number) {
+export async function getUserInfo(uid: UserId) {
   const [user] = await db
-    .select({ id: usersTable.id, username: usersTable.username })
+    .select({
+      id: usersTable.id,
+      username: usersTable.username,
+      profilePath: usersTable.profilePath,
+      lastSeen: usersTable.lastSeen,
+    })
     .from(usersTable)
     .where(eq(usersTable.id, uid))
     .limit(1);
@@ -12,7 +18,7 @@ export async function getUserInfo(uid: number) {
   return user;
 }
 
-export async function getFriendList(uid: number) {
+export async function getFriendList(uid: UserId) {
   const friendships = await db
     .select()
     .from(friendsTable)
@@ -27,7 +33,16 @@ export async function getFriendList(uid: number) {
   }
 
   return await db
-    .select()
+    .select({
+      id: usersTable.id,
+      username: usersTable.username,
+      profilePath: usersTable.profilePath,
+      lastSeen: usersTable.lastSeen,
+    })
     .from(usersTable)
     .where(inArray(usersTable.id, friendIds));
+}
+
+export async function saveLastSeen(uid: UserId, lastSeen: Date) {
+  await db.update(usersTable).set({ lastSeen }).where(eq(usersTable.id, uid));
 }

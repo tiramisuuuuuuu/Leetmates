@@ -1,5 +1,5 @@
 {
-  "id": "919c40f9-b1f4-4d59-8840-3c641318ea61",
+  "id": "43f00908-025c-4c88-b204-ee0d94e98047",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -171,6 +171,74 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.pushLogs": {
+      "name": "pushLogs",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "pushLogs_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "2147483647",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "senderId": {
+          "name": "senderId",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "recipientId": {
+          "name": "recipientId",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "pushLogs_senderId_users_id_fk": {
+          "name": "pushLogs_senderId_users_id_fk",
+          "tableFrom": "pushLogs",
+          "tableTo": "users",
+          "columnsFrom": ["senderId"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "pushLogs_recipientId_users_id_fk": {
+          "name": "pushLogs_recipientId_users_id_fk",
+          "tableFrom": "pushLogs",
+          "tableTo": "users",
+          "columnsFrom": ["recipientId"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.pushSubscriptions": {
       "name": "pushSubscriptions",
       "schema": "",
@@ -210,6 +278,13 @@
           "primaryKey": false,
           "notNull": true
         },
+        "loggedIn": {
+          "name": "loggedIn",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false,
+          "default": true
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp",
@@ -231,13 +306,106 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "pushSubscriptions_endpoint_unique": {
-          "name": "pushSubscriptions_endpoint_unique",
-          "nullsNotDistinct": false,
-          "columns": ["endpoint"]
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.userReports": {
+      "name": "userReports",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "userReports_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "2147483647",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "reporterId": {
+          "name": "reporterId",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reportedUserId": {
+          "name": "reportedUserId",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
         }
       },
+      "indexes": {
+        "userReports_reporterId_idx": {
+          "name": "userReports_reporterId_idx",
+          "columns": [
+            {
+              "expression": "reporterId",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "userReports_reportedUserId_idx": {
+          "name": "userReports_reportedUserId_idx",
+          "columns": [
+            {
+              "expression": "reportedUserId",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "userReports_reporterId_users_id_fk": {
+          "name": "userReports_reporterId_users_id_fk",
+          "tableFrom": "userReports",
+          "tableTo": "users",
+          "columnsFrom": ["reporterId"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "userReports_reportedUserId_users_id_fk": {
+          "name": "userReports_reportedUserId_users_id_fk",
+          "tableFrom": "userReports",
+          "tableTo": "users",
+          "columnsFrom": ["reportedUserId"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
@@ -273,6 +441,12 @@
         "currentStatus": {
           "name": "currentStatus",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_seen": {
+          "name": "last_seen",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         },

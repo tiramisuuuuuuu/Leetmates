@@ -1,10 +1,13 @@
+import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiFetch } from "../api/apiHelper";
 import { fetchFriendsSchema, type Friend } from "../types/friend";
 import { useFriendsCanvas } from "../store/friendsCanvasStore";
+import { usePresence } from "../store/presenceStore";
 
 export function useFriends() {
-  const initFriends = useFriendsCanvas((state) => state.initFriends);
+  const syncFriends = useFriendsCanvas((state) => state.syncFriends);
+  const presenceFriends = usePresence((state) => state.friends);
 
   const { data: friends } = useQuery({
     queryKey: ["friends_list"],
@@ -19,8 +22,6 @@ export function useFriends() {
           throw "Zod Error";
         }
 
-        initFriends(parsed.data);
-
         const friendsDict: Record<string, Friend> = {};
         for (const friend of parsed.data) {
           friendsDict[friend.id] = friend;
@@ -34,5 +35,13 @@ export function useFriends() {
     staleTime: Infinity,
   });
 
-  return friends ? friends : {};
+  useEffect(() => {
+    syncFriends(
+      presenceFriends
+        .filter((friend) => friend.status !== "offline")
+        .map((friend) => friend.uid),
+    );
+  }, [syncFriends, presenceFriends]);
+
+  return friends ?? {};
 }

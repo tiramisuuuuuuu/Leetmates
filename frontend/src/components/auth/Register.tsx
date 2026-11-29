@@ -42,12 +42,26 @@ export default function Register({
     try {
       await signUpNewUser(email, password);
 
-      await apiFetch("/users/create", {
+      const response = await apiFetch("/users/create", {
         method: "POST",
         body: JSON.stringify({
           username: displayName,
           leetcodeId: leetcodeUsername,
         }),
+      });
+      //   eslint-disable-next-line @typescript-eslint/no-throw-literal
+      if (!response.ok)
+        throw new Error("Could not create your account profile");
+
+      // The background worker may have attempted presence before this row
+      // existed and stopped reconnecting after the server's 4004 close.
+      chrome.runtime.sendMessage({ type: "PRESENCE_RECONNECT" }, () => {
+        if (chrome.runtime.lastError) {
+          console.warn(
+            "Could not retry presence connection:",
+            chrome.runtime.lastError.message,
+          );
+        }
       });
 
       // as long as email-verification is off in Supabase settings,
@@ -58,8 +72,11 @@ export default function Register({
       showToast("success", "Account created successfully");
 
       useProfileForm.getState().setShowModal(true);
-    } catch (error: any) {
-      showToast("error", error.message);
+    } catch (error: unknown) {
+      showToast(
+        "error",
+        error instanceof Error ? error.message : "Account creation failed",
+      );
     }
   };
 

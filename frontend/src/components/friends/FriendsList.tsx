@@ -1,48 +1,106 @@
+import { useEffect, useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CiInboxIn } from "react-icons/ci";
-import { useAssetPrefix } from "../../store/assetPrefixStore";
-import { type Friend } from "../../types/friend";
-import { MdOutlineNotificationsActive, MdPersonAdd } from "react-icons/md";
-import { TbDotsVertical } from "react-icons/tb";
 import { IoIosAdd, IoIosArrowBack } from "react-icons/io";
 import { IoMoonOutline } from "react-icons/io5";
-import Modal from "../ui/Modal";
-import { useEffect, useRef, useState } from "react";
+import { MdOutlineNotificationsActive, MdPersonAdd } from "react-icons/md";
+import { TbDotsVertical } from "react-icons/tb";
+import { apiFetch } from "../../api/apiHelper";
+import { fetchSignedUrl } from "../../api/supabase";
+import { useAssetPrefix } from "../../store/assetPrefixStore";
+import { useDarkMode } from "../../store/darkModeStore";
+import { usePresence } from "../../store/presenceStore";
+import { useToast } from "../../store/toastStore";
+import { useFriends } from "../../hooks/useFriends";
+import { useUserProfile } from "../../hooks/useProfile";
+import type { Friend } from "../../types/friend";
+import {
+  formatProblemSlug,
+  type FriendPresence,
+  type PresenceStatus,
+} from "../../types/presence";
 import AddFriend from "./AddFriend";
 import IncomingRequests from "./IncomingRequests";
-import { apiFetch } from "../../api/apiHelper";
-import { useToast } from "../../store/toastStore";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { fetchSignedUrl } from "../../api/supabase";
-import Menu, { SpeechTriangle } from "../ui/Menu";
-import { useFriends } from "../../hooks/useFriends";
 import ConfirmationPopup from "../ui/ConfirmationPopup";
-import { useUserProfile } from "../../hooks/useProfile";
-import { useDarkMode } from "../../store/darkModeStore";
+import Modal from "../ui/Modal";
+import Menu, { SpeechTriangle } from "../ui/Menu";
 
 type FriendAction = { kind: "remove" | "report"; friend: Friend };
 
-function Friend({
+const STATUS_STYLES: Record<
+  PresenceStatus,
+  { label: string; dot: string; pill: string; border: string }
+> = {
+  solving: {
+    label: "Solving",
+    dot: "bg-emerald-500",
+    pill: "bg-emerald-500/15 text-emerald-700",
+    border: "border-clay",
+  },
+  online: {
+    label: "Online",
+    dot: "bg-amber-400",
+    pill: "bg-amber-400/20 text-amber-700",
+    border: "border-clay/60",
+  },
+  offline: {
+    label: "Offline",
+    dot: "",
+    pill: "",
+    border: "border-ink/20",
+  },
+};
+
+const STATUS_ORDER: Record<PresenceStatus, number> = {
+  solving: 0,
+  online: 1,
+  offline: 2,
+};
+
+function formatLastSeen(iso: string, now: number) {
+  const elapsed = Math.max(0, now - new Date(iso).getTime());
+  if (!Number.isFinite(elapsed)) return "time unknown";
+  const minutes = Math.floor(elapsed / 60_000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes} min${minutes === 1 ? "" : "s"} ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} hr${hours === 1 ? "" : "s"} ago`;
+  const days = Math.floor(hours / 24);
+  return `${days} day${days === 1 ? "" : "s"} ago`;
+}
+
+function useNow() {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(timer);
+  }, []);
+  return now;
+}
+
+function FriendRow({
   data,
+  presence,
   assetPrefix,
+  now,
   onAction,
 }: {
   data: Friend;
+  presence?: FriendPresence;
   assetPrefix: string;
+  now: number;
   onAction: (action: FriendAction) => void;
 }) {
+  const status = presence?.status ?? "offline";
+  const style = STATUS_STYLES[status];
   const { data: signedUrl } = useQuery({
-    queryKey: [data.id],
-    queryFn: async () => {
-      if (!data.profilePath) {
-        return null;
-      }
-      return await fetchSignedUrl(data.profilePath);
-    },
-    staleTime: 55 * 1000,
+    queryKey: ["profilePhoto", data.profilePath],
+    queryFn: () => fetchSignedUrl(data.profilePath!),
+    enabled: !!data.profilePath,
+    staleTime: 55 * 60 * 1000,
   });
 
   const [disablePing, setDisablePing] = useState(false);
-  const timerRef = useRef<number | null>(null);
   const [timerEnd, setTimerEnd] = useState<Date | null>(null);
   const [showTooltip, setShowTooltip] = useState(false);
   const [showActions, setShowActions] = useState(false);
@@ -64,40 +122,33 @@ function Friend({
   async function handlePingPressed() {
     try {
       setDisablePing(true);
-
       const response = await apiFetch("/push/ping", {
         method: "POST",
-        body: JSON.stringify({
-          friendUid: data.id,
-        }),
+        body: JSON.stringify({ friendUid: data.id }),
       });
 
-      if (!response.ok && response.status != 429) {
-        console.log(" ", response.status);
-        throw "Error code received";
+      if (!response.ok && response.status !== 429) {
+        throw new Error("Error code received");
       }
 
-      let initialTime = 5 * 60 * 1000;
-      if (response.status == 429) {
-        initialTime = (await response.json())?.timeLeftMs;
-      }
-
-      const now = new Date();
-      setTimerEnd(new Date(now.getTime() + initialTime));
-
-      timerRef.current = setTimeout(() => {
+      const initialTime =
+        response.status === 429
+          ? (await response.json())?.timeLeftMs ?? 5 * 60 * 1000
+          : 5 * 60 * 1000;
+      setTimerEnd(new Date(Date.now() + initialTime));
+      setTimeout(() => {
         setDisablePing(false);
         setShowTooltip(false);
         setTimerEnd(null);
       }, initialTime);
 
-      if (response.status == 429) {
+      if (response.status === 429) {
         showToast("error", "Last pinged less than 5 min. ago");
       } else {
         showToast("success", "Successfully pinged friend");
       }
     } catch (error) {
-      console.log("Error pinging friend: ", error);
+      console.error("Error pinging friend:", error);
       showToast("error", "Failed to ping friend");
       setDisablePing(false);
     }
@@ -105,86 +156,102 @@ function Friend({
 
   return (
     <div className="group relative flex flex-row items-center gap-2 py-2 px-1">
-      {/* avatar */}
       <div className="relative shrink-0">
         <img
-          src={signedUrl ? signedUrl : assetPrefix + "defaultProfile.svg"}
+          src={signedUrl ?? assetPrefix + "defaultProfile.svg"}
           alt={data.username}
-          className={`rounded-full w-8 h-8 bg-white object-cover border-2 ${
-            data.onLeetcode ? "border-clay" : "border-ink/20"
-          }`}
+          className={`h-8 w-8 rounded-full border-2 bg-white object-cover ${style.border} ${status === "offline" ? "opacity-60" : ""}`}
           draggable={false}
         />
-
-        {data.onLeetcode && (
-          <span className="absolute bottom-0 right-0 w-3.5 h-3.5 translate-0.5 rounded-full bg-emerald-500 border-2 border-cream" />
+        {status !== "offline" && (
+          <span
+            className={`absolute bottom-0 right-0 h-3.5 w-3.5 rounded-full border-2 border-cream ${style.dot}`}
+          />
         )}
       </div>
 
-      {/* name + description, menu style */}
-      <div className="flex-1 flex flex-col items-start leading-tight">
-        <div className=" font-semibold text-[13px] text-ink">
-          {data.username}
+      <div className="flex min-w-0 flex-1 flex-col items-start leading-tight">
+        <div className="flex max-w-full flex-row items-center gap-1.5">
+          <span className="truncate text-[13px] font-semibold text-ink">
+            {data.username}
+          </span>
+          {status !== "offline" && (
+            <span
+              className={`shrink-0 rounded-full px-1.5 text-[9.5px] font-semibold ${style.pill}`}
+            >
+              {style.label}
+            </span>
+          )}
         </div>
-        {data.leetcodeProblem ? (
-          <div className="text-[10.5px] text-ink/60">
-            now brewing — {data.leetcodeProblem}
+
+        {status === "solving" && presence?.leetcodeProblem ? (
+          <div className="max-w-full truncate text-[10.5px] text-ink/60">
+            now brewing —{" "}
+            <a
+              href={`https://leetcode.com/problems/${presence.leetcodeProblem}/`}
+              target="_blank"
+              rel="noreferrer"
+              className="text-clay hover:underline"
+            >
+              {formatProblemSlug(presence.leetcodeProblem)}
+            </a>
           </div>
+        ) : status === "online" ? (
+          <div className="text-[10.5px] text-ink/60">browsing LeetCode</div>
         ) : (
           <div className="text-[10.5px] text-ink/40">
-            last seen {data.lastActive}
+            {presence?.lastSeen
+              ? `last seen ${formatLastSeen(presence.lastSeen, now)}`
+              : "last seen unavailable"}
           </div>
         )}
       </div>
 
-      <div className="flex flex-row items-center flex-end  gap-1">
-        {data.isFriend && !data.onLeetcode && data.notificationsEnabled && (
-          <button
-            className={`relative shrink-0 flex flex-row items-center gap-1 border ${!disablePing ? "border-clay text-clay cursor-pointer hover:bg-clay hover:text-cream" : "border-transparent bg-ink/6 text-gray-500"} px-2 py-1 rounded-full text-[10.5px] font-semibold transition-colors`}
-            onClick={() => {
-              if (!disablePing) {
-                handlePingPressed();
-              }
-            }}
-            onMouseEnter={() => {
-              if (disablePing) {
-                setShowTooltip(true);
-              }
-            }}
-            onMouseLeave={() => setShowTooltip(false)}
-          >
-            <MdOutlineNotificationsActive size={12} />
-            Ping
-            {showTooltip && (
-              <Menu position="top">
-                <p className="w-14 text-ink">
-                  Ping again after{" "}
-                  {timerEnd
-                    ? Math.max(
-                        0,
-                        Math.ceil(
-                          (timerEnd.getTime() - Date.now()) / (1000 * 60),
-                        ),
-                      )
-                    : "a few"}{" "}
-                  min.
-                </p>
-              </Menu>
-            )}
-          </button>
-        )}
+      <div className="flex shrink-0 flex-row items-center gap-1">
+        {data.isFriend &&
+          status === "offline" &&
+          data.notificationsEnabled && (
+            <button
+              aria-label={`Ping ${data.username}`}
+              className={`relative flex shrink-0 flex-row items-center gap-1 rounded-full border px-2 py-1 text-[10.5px] font-semibold transition-colors ${!disablePing ? "cursor-pointer border-clay text-clay hover:bg-clay hover:text-cream" : "border-transparent bg-ink/6 text-gray-500"}`}
+              onClick={() => !disablePing && handlePingPressed()}
+              onMouseEnter={() => disablePing && setShowTooltip(true)}
+              onMouseLeave={() => setShowTooltip(false)}
+            >
+              <MdOutlineNotificationsActive size={12} />
+              Ping
+              {showTooltip && (
+                <Menu position="top">
+                  <p className="w-14 text-ink">
+                    Ping again after{" "}
+                    {timerEnd
+                      ? Math.max(
+                          0,
+                          Math.ceil(
+                            (timerEnd.getTime() - Date.now()) / (1000 * 60),
+                          ),
+                        )
+                      : "a few"}{" "}
+                    min.
+                  </p>
+                </Menu>
+              )}
+            </button>
+          )}
+
         {!data.isFriend && (
-          <button className="shrink-0 flex flex-row items-center gap-1 border border-clay text-clay cursor-pointer hover:bg-clay hover:text-cream px-2 py-1 rounded-full text-[10.5px] font-semibold transition-colors">
+          <button className="flex shrink-0 flex-row items-center gap-1 rounded-full border border-clay px-2 py-1 text-[10.5px] font-semibold text-clay transition-colors hover:bg-clay hover:text-cream">
             <MdPersonAdd size={12} />
             Add
           </button>
         )}
+
         <div ref={actionMenuRef} className="relative">
           <button
             aria-label={`Actions for ${data.username}`}
             aria-expanded={showActions}
             onClick={() => setShowActions((shown) => !shown)}
-            className="shrink-0 text-ink-muted hover:text-ink transition-colors cursor-pointer"
+            className="shrink-0 cursor-pointer text-ink-muted transition-colors hover:text-ink"
           >
             <TbDotsVertical size={15} />
           </button>
@@ -227,7 +294,7 @@ function MenuHeading({ label, count }: { label: string; count: number }) {
     <div className="flex flex-row items-center gap-2 px-1 pt-3 pb-1">
       <span className="text-[13px] text-clay-dark">{label}</span>
       <span className="text-[11px] text-ink/40">({count})</span>
-      <div className="flex-1 h-px bg-ink/15" />
+      <div className="h-px flex-1 bg-ink/15" />
     </div>
   );
 }
@@ -238,10 +305,15 @@ export default function FriendsList({
   closeModal: () => void;
 }) {
   const assetPrefix = useAssetPrefix((state) => state.assetPrefix);
-  const [modalDisplayed, setModalDisplayed] = useState<string | null>(null);
+  const [modalDisplayed, setModalDisplayed] = useState<
+    "add" | "friendRequest" | null
+  >(null);
   const [pendingAction, setPendingAction] = useState<FriendAction | null>(null);
   const [actionInProgress, setActionInProgress] = useState(false);
+  const connected = usePresence((state) => state.connected);
+  const presenceFriends = usePresence((state) => state.friends);
   const friends = useFriends();
+  const now = useNow();
   const queryClient = useQueryClient();
   const showToast = useToast((state) => state.showToast);
   const profile = useUserProfile();
@@ -278,21 +350,30 @@ export default function FriendsList({
     }
   }
 
-  const online = Object.values(friends)
-    .filter((friend) => friend.onLeetcode)
-    .sort((a, b) => Number(a.isFriend) - Number(b.isFriend));
-
-  const inactive = Object.values(friends)
-    .filter((friend) => !friend.onLeetcode)
-    .sort((a, b) => Number(a.isFriend) - Number(b.isFriend));
+  const presenceById = new Map(
+    presenceFriends.map((presence) => [presence.uid, presence]),
+  );
+  const sorted = Object.values(friends)
+    .map((data) => ({ data, presence: presenceById.get(data.id) }))
+    .sort(
+      (a, b) =>
+        STATUS_ORDER[a.presence?.status ?? "offline"] -
+          STATUS_ORDER[b.presence?.status ?? "offline"] ||
+        a.data.username.localeCompare(b.data.username),
+    );
+  const online = sorted.filter(
+    ({ presence }) => (presence?.status ?? "offline") !== "offline",
+  );
+  const inactive = sorted.filter(
+    ({ presence }) => (presence?.status ?? "offline") === "offline",
+  );
 
   return (
-    <div className="absolute top-0 left-0 w-full h-full bg-cream/80 backdrop-blur-md flex flex-col text-xs text-start overflow-hidden">
-      {/* menu board header */}
-      <div className="relative flex flex-row justify-between items-center py-2 px-3">
+    <div className="absolute top-0 left-0 flex h-full w-full flex-col overflow-hidden bg-cream/80 text-start text-xs backdrop-blur-md">
+      <div className="relative flex flex-row items-center justify-between px-3 py-2">
         <button
-          onClick={() => closeModal()}
-          className="flex flex-row items-center gap-1 text-ink-muted hover:text-ink text-xs font-semibold cursor-pointer rounded-full  transition-colors"
+          onClick={closeModal}
+          className="flex cursor-pointer flex-row items-center gap-1 rounded-full text-xs font-semibold text-ink-muted transition-colors hover:text-ink"
         >
           <IoIosArrowBack size={14} />
           Lobby
@@ -300,33 +381,38 @@ export default function FriendsList({
 
         <div className="flex flex-row gap-1">
           <button
-            className="relative rounded-full bg-cream border-1 border-clay text-clay hover:bg-clay hover:text-cream shadow-sm w-6 h-6 cursor-pointer transition-colors flex justify-center items-center"
+            aria-label="Incoming friend requests"
+            className="relative flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border border-clay bg-cream text-clay shadow-sm transition-colors hover:bg-clay hover:text-cream"
             onClick={() => setModalDisplayed("friendRequest")}
           >
             <CiInboxIn size={15} />
-
-            <div className="absolute top-0 right-0 rounded-full w-2.5 h-2.5 border border-2 border-cream bg-green-400" />
+            <div className="absolute right-0 top-0 h-2.5 w-2.5 rounded-full border-2 border-cream bg-green-400" />
           </button>
 
           <button
-            className="relative rounded-full bg-cream border-1 border-clay text-clay hover:bg-clay hover:text-cream shadow-sm w-6 h-6 cursor-pointer transition-colors flex justify-center items-center"
+            aria-label="Add a friend"
+            className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border border-clay bg-cream text-clay shadow-sm transition-colors hover:bg-clay hover:text-cream"
             onClick={() => setModalDisplayed("add")}
           >
             <IoIosAdd size={20} />
           </button>
         </div>
 
-        <p className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-sm font-bold text-ink">
+        <p className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-sm font-bold text-ink">
           Friends
         </p>
       </div>
 
-      <div className="relative flex-1 flex flex-col overflow-y-scroll [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:bg-ink/20 [&::-webkit-scrollbar-thumb]:rounded-full">
-        {online.length + inactive.length === 0 ? (
-          <div className="flex h-full flex-col items-center justify-center px-8 pb-5 text-center">
+      <div className="relative flex flex-1 flex-col overflow-y-scroll [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-ink/20">
+        {!connected ? (
+          <div className="flex flex-1 items-center justify-center text-ink/50">
+            Connecting…
+          </div>
+        ) : sorted.length === 0 ? (
+          <div className="flex flex-1 flex-col items-center justify-center px-8 pb-5 text-center">
             <img
               src={assetPrefix + (darkMode ? "grayCat.svg" : "orangeCat.svg")}
-              alt="Two Leetmates meeting over a warm cup of coffee"
+              alt="A cat waiting at a table"
               className="mb-3 h-28 w-36 select-none object-contain"
               draggable={false}
             />
@@ -340,25 +426,25 @@ export default function FriendsList({
             </p>
             <button
               onClick={() => setModalDisplayed("add")}
-              className="mt-3 rounded-full border border-clay px-3 py-1 text-[11px] font-semibold text-clay hover:bg-clay hover:text-cream transition-colors"
+              className="mt-3 rounded-full border border-clay px-3 py-1 text-[11px] font-semibold text-clay transition-colors hover:bg-clay hover:text-cream"
             >
               Add a friend
             </button>
           </div>
         ) : (
-          <div className="flex flex-col px-3 pb-2 divide-y divide-ink/[0.06]">
+          <div className="flex flex-col divide-y divide-ink/[0.06] px-3 pb-2">
             <div>
               <MenuHeading label="Online" count={online.length} />
-              <div className="flex flex-col">
-                {online.map((data) => (
-                  <Friend
-                    key={data.id}
-                    data={data}
-                    assetPrefix={assetPrefix}
-                    onAction={setPendingAction}
-                  />
-                ))}
-              </div>
+              {online.map(({ data, presence }) => (
+                <FriendRow
+                  key={data.id}
+                  data={data}
+                  presence={presence}
+                  assetPrefix={assetPrefix}
+                  now={now}
+                  onAction={setPendingAction}
+                />
+              ))}
               {online.length === 0 && inactive.length > 0 && (
                 <div className="flex items-center gap-2 px-1.5 py-2">
                   <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-ink/[0.06] text-ink-muted">
@@ -376,58 +462,39 @@ export default function FriendsList({
               )}
             </div>
 
-            <div>
-              {inactive.length > 0 && (
+            {inactive.length > 0 && (
+              <div>
                 <MenuHeading label="Offline" count={inactive.length} />
-              )}
-              <div className="flex flex-col">
-                {inactive.map((data) => (
-                  <Friend
+                {inactive.map(({ data, presence }) => (
+                  <FriendRow
                     key={data.id}
                     data={data}
+                    presence={presence}
                     assetPrefix={assetPrefix}
+                    now={now}
                     onAction={setPendingAction}
                   />
                 ))}
               </div>
-            </div>
+            )}
           </div>
         )}
-
-        {/* <img
-          src={assetPrefix + "autumn.svg"}
-          id="bg-image"
-          alt="cozy autumn background"
-          className="w-full select-none opacity-90 -mt-1"
-          draggable={false}
-        /> */}
       </div>
 
       {modalDisplayed && (
-        <div className="absolute inset-12 z-40 flex justify-center items-center">
-          {modalDisplayed == "add" ? (
-            <Modal
-              title="Add Friend"
-              closeModal={() => setModalDisplayed(null)}
-            >
-              <AddFriend />
-            </Modal>
-          ) : (
-            <Modal
-              title="Incoming Requests"
-              closeModal={() => setModalDisplayed(null)}
-            >
-              <IncomingRequests />
-            </Modal>
-          )}
+        <div className="absolute inset-12 z-40 flex items-center justify-center">
+          <Modal
+            title={modalDisplayed === "add" ? "Add Friend" : "Incoming Requests"}
+            closeModal={() => setModalDisplayed(null)}
+          >
+            {modalDisplayed === "add" ? <AddFriend /> : <IncomingRequests />}
+          </Modal>
         </div>
       )}
 
       {pendingAction && (
         <ConfirmationPopup
-          title={
-            pendingAction.kind === "remove" ? "Remove friend?" : "Report user?"
-          }
+          title={pendingAction.kind === "remove" ? "Remove friend?" : "Report user?"}
           message={
             pendingAction.kind === "remove"
               ? `Remove ${pendingAction.friend.username} from your friends?`

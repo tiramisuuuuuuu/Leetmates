@@ -19,6 +19,7 @@ export const usersTable = pgTable(
     leetcodeId: varchar({ length: 255 }).notNull(),
     countryCode: varchar({ length: 2 }),
     currentStatus: text(),
+    lastSeen: timestamp('last_seen', { withTimezone: true }),
     matchingPreference: text().default('everyone'),
     profilePath: text(),
     friendCode: text(),

@@ -1,12 +1,13 @@
 import { motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAssetPrefix } from "../store/assetPrefixStore";
-import { useLCProblem } from "../store/leetcodeProblemStore";
 import { fetchSignedUrl } from "../api/supabase";
 import { useQuery } from "@tanstack/react-query";
-import type { Friend } from "../types/friend";
+import type { FriendPresence } from "../types/presence";
+import { formatProblemSlug } from "../types/presence";
 import { useFriends } from "../hooks/useFriends";
 import { useFriendsCanvas } from "../store/friendsCanvasStore";
+import { usePresence } from "../store/presenceStore";
 import Scrollbar from "./ui/Scrollbar";
 import { useUserProfile } from "../hooks/useProfile";
 import useProfilePhoto from "../hooks/useProfilePhoto";
@@ -30,14 +31,14 @@ function Friend({
   id,
   username,
   profilePath,
-  leetcodeProblem,
+  presence,
   assetPrefix,
   scale,
 }: {
   id: string;
   username: string;
   profilePath: string | null;
-  leetcodeProblem: string | null;
+  presence?: FriendPresence;
   assetPrefix: string;
   scale: number;
 }) {
@@ -63,6 +64,15 @@ function Friend({
   const [slideDistance, setSlideDistance] = useState(0);
   const [duration, setDuration] = useState(5);
   const [isHovered, setIsHovered] = useState(false);
+  const presenceLabel = presence?.leetcodeProblem
+    ? formatProblemSlug(presence.leetcodeProblem)
+    : presence?.status === "online"
+      ? "Browsing LeetCode"
+      : presence?.status === "offline" && presence.lastSeen
+        ? `Last seen ${formatRelativeTime(presence.lastSeen)}`
+        : presence?.status === "offline"
+          ? "Offline"
+          : "Online";
 
   useEffect(() => {
     const container = containerRef.current;
@@ -129,7 +139,7 @@ function Friend({
             onHoverStart={() => setIsHovered(true)}
             onHoverEnd={() => setIsHovered(false)}
           >
-            {leetcodeProblem ?? "Lorem ipsum doler sit amet"}
+            {presenceLabel}
           </motion.span>
         </div>
       </div>
@@ -174,25 +184,33 @@ export default function FriendsCanvas() {
   const containerRef = useRef(null);
   const [scale, setScale] = useState(1);
   const profile = useUserProfile();
-  const currentProblem = useLCProblem((state) => state.currentProblem);
+  const selfActivity = usePresence((state) => state.selfActivity);
+  const presenceFriends = usePresence((state) => state.friends);
 
   const friends = useFriends();
   const addUser = useFriendsCanvas((state) => state.addFriend);
   const removeUser = useFriendsCanvas((state) => state.removeFriend);
   const worldPositions = useFriendsCanvas((state) => state.worldPositions);
+  const presenceById = new Map(
+    presenceFriends.map((presence) => [presence.uid, presence]),
+  );
 
   // sanity check to ensure worldPositions and friends agree
   const displayData = worldPositions.filter(
-    (pair) => Object.hasOwn(friends, pair[0]) || pair[0] == "self",
+    (pair) =>
+      pair[0] === "self" ||
+      (Object.hasOwn(friends, pair[0]) &&
+        presenceById.get(pair[0])?.status !== undefined &&
+        presenceById.get(pair[0])?.status !== "offline"),
   );
 
   useEffect(() => {
-    if (currentProblem && profile) {
+    if (profile && selfActivity.onLeetcode) {
       addUser("self");
     } else {
       removeUser("self");
     }
-  }, [currentProblem, profile, addUser, removeUser]);
+  }, [profile, selfActivity.onLeetcode, addUser, removeUser]);
 
   useEffect(() => {
     const target = containerRef.current;
@@ -240,7 +258,7 @@ export default function FriendsCanvas() {
                 id={friends[uid].id}
                 username={friends[uid].username}
                 profilePath={friends[uid].profilePath}
-                leetcodeProblem={friends[uid].leetcodeProblem}
+                presence={presenceById.get(uid)}
                 scale={scale}
               />
             ) : profile ? (
@@ -249,7 +267,14 @@ export default function FriendsCanvas() {
                 id="self"
                 username={profile.username}
                 profilePath={profile.profilePath}
-                leetcodeProblem={currentProblem}
+                presence={{
+                  uid: "self",
+                  username: profile.username,
+                  profilePath: profile.profilePath,
+                  status: selfActivity.leetcodeProblem ? "solving" : "online",
+                  leetcodeProblem: selfActivity.leetcodeProblem,
+                  lastSeen: null,
+                }}
                 scale={scale}
               />
             ) : (
@@ -263,4 +288,15 @@ export default function FriendsCanvas() {
       <Scrollbar containerRef={containerRef} />
     </div>
   );
+}
+
+function formatRelativeTime(iso: string) {
+  const elapsed = Math.max(0, Date.now() - new Date(iso).getTime());
+  if (!Number.isFinite(elapsed)) return "some time ago";
+  const minutes = Math.floor(elapsed / 60_000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+  return `${Math.floor(hours / 24)}d ago`;
 }

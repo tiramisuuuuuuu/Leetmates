@@ -9,6 +9,7 @@ import {
 } from '../db/schema';
 import { and, eq, exists, or, sql } from 'drizzle-orm';
 import { AppVariables } from '../types/variables';
+import { notifyNewFriendship } from '../websocket/presence-handler';
 
 const friendRoutes = new Hono<{ Variables: AppVariables }>();
 
@@ -79,7 +80,9 @@ async function createFriendship(uid: string, senderUid: string) {
     })
     .returning();
 
-  return;
+  notifyNewFriendship(uid, senderUid).catch((err) =>
+    console.error('Failed to notify new friendship:', err)
+  );
 }
 
 friendRoutes.post('/request', async (c) => {
@@ -238,7 +241,7 @@ friendRoutes.get('/incoming-requests', async (c) => {
 friendRoutes.get('/', async (c) => {
   const id = c.get('uid');
 
-  let friends = await db
+  const friends = await db
     .select({
       id: usersTable.id,
       username: usersTable.username,
@@ -260,13 +263,6 @@ friendRoutes.get('/', async (c) => {
       END`
     )
     .where(or(eq(friendsTable.user1Id, id), eq(friendsTable.user2Id, id)));
-
-  friends = friends.map((friend) => ({
-    ...friend,
-    onLeetcode: false,
-    leetcodeProblem: null,
-    lastActive: '1 hr ago',
-  }));
 
   return c.json(friends, 200);
 });
