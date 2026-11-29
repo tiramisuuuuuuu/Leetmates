@@ -38,6 +38,7 @@ function publishFriends() {
   writeState({
     connected: socket?.readyState === WebSocket.OPEN,
     friends: [...friends.values()],
+    selfActivity: getActivity(),
   });
 }
 
@@ -64,9 +65,15 @@ function send(message: ClientMessage) {
 }
 
 function sendActivity() {
+  const activity = getActivity();
   send({
     type: "leetcode:status",
-    leetcodeProblem: getActivity().leetcodeProblem,
+    leetcodeProblem: activity.leetcodeProblem,
+  });
+  writeState({
+    connected: socket?.readyState === WebSocket.OPEN,
+    friends: [...friends.values()],
+    selfActivity: activity,
   });
 }
 

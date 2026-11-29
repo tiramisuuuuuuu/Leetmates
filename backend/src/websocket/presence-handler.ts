@@ -106,7 +106,11 @@ export async function notifyNewFriendship(uidA: UserId, uidB: UserId) {
 
 export function createPresenceHandler(
   userId: UserId,
-  dependencies: PresenceDependencies = { getUserInfo, getFriendList, saveLastSeen }
+  dependencies: PresenceDependencies = {
+    getUserInfo,
+    getFriendList,
+    saveLastSeen,
+  }
 ) {
   const connectionId = nextConnectionId++;
   // Latest problem reported by the client; may arrive before onOpen finishes.

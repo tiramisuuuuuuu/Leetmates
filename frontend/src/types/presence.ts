@@ -30,9 +30,17 @@ export const PRESENCE_STORAGE_KEY = "leetmates-presence";
 export interface PresenceState {
   connected: boolean;
   friends: FriendPresence[];
+  selfActivity: {
+    onLeetcode: boolean;
+    leetcodeProblem: string | null;
+  };
 }
 
-export const EMPTY_PRESENCE: PresenceState = { connected: false, friends: [] };
+export const EMPTY_PRESENCE: PresenceState = {
+  connected: false,
+  friends: [],
+  selfActivity: { onLeetcode: false, leetcodeProblem: null },
+};
 
 // "two-sum" -> "Two Sum"
 export function formatProblemSlug(slug: string) {

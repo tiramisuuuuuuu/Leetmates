@@ -21,26 +21,24 @@ export default function SubscribePush({
   }
 
   return (
-    <div className="flex-1 flex flex-col items-center gap-8">
-      <p className="text-center text-[12px] text-ink-muted leading-relaxed max-w-[240px]">
+    <div className="flex-1 flex flex-col items-center justify-between py-3 pt-3 px-1">
+      <p className="w-full max-w-[240px] text-center text-[12px] text-ink-muted leading-relaxed px-3 ">
         Let friends ping you to join them on LeetCode
       </p>
 
-      <div className="w-full flex flex-col gap-5">
-        <button
-          className="w-full bg-clay hover:bg-clay-dark rounded-lg text-xs text-cream py-2"
-          onClick={() => handleEnable()}
-        >
-          Enable push notifications
-        </button>
+      <button
+        className="w-full max-w-[280px] bg-clay hover:bg-clay-dark rounded-lg text-xs text-cream py-2.5 transition-colors"
+        onClick={() => handleEnable()}
+      >
+        Enable push notifications
+      </button>
 
-        <button
-          onClick={() => closeModal()}
-          className="text-xs text-clay font-semibold underline"
-        >
-          No thanks
-        </button>
-      </div>
+      <button
+        onClick={() => closeModal()}
+        className="text-xs text-clay font-semibold underline underline-offset-2"
+      >
+        No thanks
+      </button>
     </div>
   );
 }

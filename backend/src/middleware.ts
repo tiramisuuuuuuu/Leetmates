@@ -3,13 +3,15 @@ import { createRemoteJWKSet, jwtVerify } from 'jose';
 
 const supabaseUrl = process.env.SUPABASE_URL!;
 
-const PROJECT_JWKS = createRemoteJWKSet(new URL(`${supabaseUrl}/auth/v1/.well-known/jwks.json`));
+const PROJECT_JWKS = createRemoteJWKSet(
+  new URL(`${supabaseUrl}/auth/v1/.well-known/jwks.json`)
+);
 
 // Verifies a Supabase access token and returns the user's id.
 export async function verifyToken(token: string): Promise<string> {
   const { payload } = await jwtVerify(token, PROJECT_JWKS, {
     issuer: `${supabaseUrl}/auth/v1`,
-    audience: 'authenticated'
+    audience: 'authenticated',
   });
 
   if (!payload.sub) throw new Error('Token missing sub claim');
