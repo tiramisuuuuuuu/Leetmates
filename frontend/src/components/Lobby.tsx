@@ -1,30 +1,57 @@
 import { useAssetPrefix } from "../store/assetPrefixStore";
 import { useAuth } from "../store/authStore";
-import { useState } from "react";
-import { IoSettingsOutline, IoSettingsSharp } from "react-icons/io5";
+import { useEffect, useRef, useState } from "react";
+import { IoSettingsOutline } from "react-icons/io5";
 import Auth from "./auth/Auth";
 import Profile from "./auth/Profile";
 import Toast from "./Toast";
 import CompleteProfile from "./complete-profile/CompleteProfile";
 import { useProfileForm } from "../store/profileFormStore";
 import FriendsList from "./friends/FriendsList";
-import { FaUserFriends } from "react-icons/fa";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  QueryClient,
+  QueryClientProvider,
+  useQueryClient,
+} from "@tanstack/react-query";
 import Modal from "./ui/Modal";
 import EnableNotifications from "./notifications/EnableNotifications";
 import SettingsPage from "./settings/SettingsPage";
 import ProfilePage from "./profile/ProfilePage";
-import { BsPeopleFill, BsPersonCircle } from "react-icons/bs";
+import { BsPeopleFill } from "react-icons/bs";
 import FriendsCanvas from "./FriendsCanvas";
-import { MdPerson } from "react-icons/md";
-import { FaAddressCard, FaRegAddressCard } from "react-icons/fa6";
 import { LuIdCard } from "react-icons/lu";
-import { RiSettings3Line } from "react-icons/ri";
-import { LiaUserFriendsSolid } from "react-icons/lia";
-import { IoIosSettings, IoMdPeople } from "react-icons/io";
 import { useDarkMode } from "../store/darkModeStore";
+import { usePresence } from "../store/presenceStore";
+import { useToast } from "../store/toastStore";
 
 const queryClient = new QueryClient();
+
+function FriendRequestListener() {
+  const friendRequestEvent = usePresence((state) => state.friendRequestEvent);
+  const showToast = useToast((state) => state.showToast);
+  const lastFriendRequestEvent = useRef<string | null>(null);
+  const queryClient = useQueryClient();
+
+  useEffect(() => {
+    if (
+      !friendRequestEvent ||
+      friendRequestEvent.id === lastFriendRequestEvent.current
+    )
+      return;
+    lastFriendRequestEvent.current = friendRequestEvent.id;
+    if (friendRequestEvent.showToast) {
+      showToast(
+        "notification",
+        `${friendRequestEvent.username} sent you a friend request`,
+      );
+    }
+    void queryClient.invalidateQueries({
+      queryKey: ["incoming_friend_requests"],
+    });
+  }, [friendRequestEvent, queryClient, showToast]);
+
+  return null;
+}
 
 export default function Lobby() {
   const assetPrefix = useAssetPrefix((state) => state.assetPrefix);
@@ -43,6 +70,7 @@ export default function Lobby() {
 
   return (
     <QueryClientProvider client={queryClient}>
+      <FriendRequestListener />
       <div
         style={{
           position: "relative",

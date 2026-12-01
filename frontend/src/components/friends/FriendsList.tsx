@@ -12,6 +12,7 @@ import { useDarkMode } from "../../store/darkModeStore";
 import { usePresence } from "../../store/presenceStore";
 import { useToast } from "../../store/toastStore";
 import { useFriends } from "../../hooks/useFriends";
+import { fetchFriendPreviewsSchema } from "../../types/friend";
 import { useUserProfile } from "../../hooks/useProfile";
 import type { Friend } from "../../types/friend";
 import {
@@ -213,9 +214,7 @@ function FriendRow({
                   {timerEnd
                     ? Math.max(
                         0,
-                        Math.ceil(
-                          (timerEnd.getTime() - Date.now()) / (1000 * 60),
-                        ),
+                        Math.ceil((timerEnd.getTime() - now) / (1000 * 60)),
                       )
                     : "a few"}{" "}
                   min.
@@ -305,6 +304,7 @@ export default function FriendsList({
   const [pendingAction, setPendingAction] = useState<FriendAction | null>(null);
   const [actionInProgress, setActionInProgress] = useState(false);
   const connected = usePresence((state) => state.connected);
+  const [showConnectingSpinner, setShowConnectingSpinner] = useState(true);
   const presenceFriends = usePresence((state) => state.friends);
   const friends = useFriends();
   const now = useNow();
@@ -312,6 +312,26 @@ export default function FriendsList({
   const showToast = useToast((state) => state.showToast);
   const profile = useUserProfile();
   const darkMode = useDarkMode((state) => state.darkMode);
+  const { data: incomingRequests = [] } = useQuery({
+    queryKey: ["incoming_friend_requests"],
+    queryFn: async () => {
+      const response = await apiFetch("/friends/incoming-requests");
+      if (!response.ok) throw new Error("Could not load friend requests");
+      const parsed = fetchFriendPreviewsSchema.safeParse(await response.json());
+      if (!parsed.success) throw new Error("Invalid friend request response");
+      return parsed.data;
+    },
+    staleTime: 30_000,
+  });
+
+  useEffect(() => {
+    if (connected) {
+      const resetTimer = setTimeout(() => setShowConnectingSpinner(true), 0);
+      return () => clearTimeout(resetTimer);
+    }
+    const timer = setTimeout(() => setShowConnectingSpinner(false), 7_000);
+    return () => clearTimeout(timer);
+  }, [connected]);
 
   async function confirmFriendAction() {
     if (!pendingAction || actionInProgress) return;
@@ -374,14 +394,18 @@ export default function FriendsList({
         </button>
 
         <div className="flex flex-row gap-1">
-          <button
-            aria-label="Incoming friend requests"
-            className="relative flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border border-clay bg-cream text-clay shadow-sm transition-colors hover:bg-clay hover:text-cream"
-            onClick={() => setModalDisplayed("friendRequest")}
-          >
-            <CiInboxIn size={15} />
-            <div className="absolute right-0 top-0 h-2.5 w-2.5 rounded-full border-2 border-cream bg-green-400" />
-          </button>
+          {incomingRequests.length > 0 && (
+            <button
+              aria-label="Incoming friend requests"
+              className="relative flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border border-clay bg-cream text-clay shadow-sm transition-colors hover:bg-clay hover:text-cream"
+              onClick={() => setModalDisplayed("friendRequest")}
+            >
+              <CiInboxIn size={15} />
+              <div className="absolute -right-1 -top-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full border border-cream bg-clay px-0.5 text-[8px] font-bold leading-none text-cream">
+                {incomingRequests.length}
+              </div>
+            </button>
+          )}
 
           <button
             aria-label="Add a friend"
@@ -399,8 +423,25 @@ export default function FriendsList({
 
       <div className="relative flex flex-1 flex-col overflow-y-scroll [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-ink/20">
         {!connected ? (
-          <div className="flex flex-1 items-center justify-center text-ink/50">
-            Connecting…
+          <div className="flex flex-1 flex-col items-center justify-center gap-2 px-8 text-center">
+            {showConnectingSpinner ? (
+              <>
+                <span className="h-7 w-7 animate-spin rounded-full border-2 border-clay/20 border-t-clay" />
+                <p className="text-[12px] font-semibold text-clay-dark">
+                  Connecting to your friends
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="text-[12px] font-semibold text-clay-dark">
+                  Having trouble connecting
+                </p>
+                <p className="max-w-52 text-[10px] leading-relaxed text-ink-muted">
+                  The websocket is having trouble connecting. Please try again
+                  later.
+                </p>
+              </>
+            )}
           </div>
         ) : sorted.length === 0 ? (
           <div className="flex flex-1 flex-col items-center justify-center px-8 pb-5 text-center">

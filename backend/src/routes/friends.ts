@@ -3,15 +3,96 @@ import { db } from '../db';
 import {
   friendRequestsTable,
   friendsTable,
+  pushLogsTable,
   pushSubscriptionsTable,
   userReportsTable,
   usersTable,
 } from '../db/schema';
-import { and, eq, exists, or, sql } from 'drizzle-orm';
+import { and, desc, eq, exists, gt, or, sql } from 'drizzle-orm';
 import { AppVariables } from '../types/variables';
 import { notifyNewFriendship } from '../websocket/presence-handler';
+import { websocketMap } from '../websocket/map';
+import webpush, { type PushSubscription } from 'web-push';
 
 const friendRoutes = new Hono<{ Variables: AppVariables }>();
+const FRIEND_REQUEST_COOLDOWN_MS = 24 * 60 * 60 * 1000;
+
+async function notifyFriendRequest(
+  sender: { id: string; username: string },
+  recipientId: string
+) {
+  const cutoff = new Date(Date.now() - FRIEND_REQUEST_COOLDOWN_MS);
+  const [recentNotification] = await db
+    .select({ id: pushLogsTable.id })
+    .from(pushLogsTable)
+    .where(
+      and(
+        eq(pushLogsTable.senderId, sender.id),
+        eq(pushLogsTable.recipientId, recipientId),
+        eq(pushLogsTable.type, 'friend_request'),
+        gt(pushLogsTable.createdAt, cutoff)
+      )
+    )
+    .orderBy(desc(pushLogsTable.createdAt))
+    .limit(1);
+  const connected = websocketMap[recipientId];
+  if (connected) {
+    try {
+      if (!recentNotification) {
+        await db
+          .insert(pushLogsTable)
+          .values({ senderId: sender.id, recipientId, type: 'friend_request' });
+      }
+      connected.websocket.send(
+        JSON.stringify({
+          type: 'friend-request',
+          senderId: sender.id,
+          username: sender.username,
+          showToast: !recentNotification,
+        })
+      );
+      return;
+    } catch (error) {
+      console.error('Failed to send friend request over websocket:', error);
+    }
+  }
+
+  if (recentNotification) return;
+
+  const subscriptions = await db
+    .select()
+    .from(pushSubscriptionsTable)
+    .where(eq(pushSubscriptionsTable.userId, recipientId));
+  if (subscriptions.length === 0) return;
+
+  await db
+    .insert(pushLogsTable)
+    .values({ senderId: sender.id, recipientId, type: 'friend_request' });
+  const results = await Promise.allSettled(
+    subscriptions.map(({ subscription }) =>
+      webpush.sendNotification(
+        subscription as PushSubscription,
+        JSON.stringify({
+          title: 'Leetmates',
+          body: `${sender.username} sent you a friend request`,
+        })
+      )
+    )
+  );
+  for (const [index, result] of results.entries()) {
+    if (result.status !== 'rejected') continue;
+    if (
+      result.reason?.statusCode === 404 ||
+      result.reason?.statusCode === 410
+    ) {
+      await db
+        .delete(pushSubscriptionsTable)
+        .where(eq(pushSubscriptionsTable.id, subscriptions[index].id));
+    } else {
+      console.error('Friend request push failed:', result.reason);
+    }
+  }
+}
 
 friendRoutes.post('/remove', async (c) => {
   const uid = c.get('uid');
@@ -150,6 +231,11 @@ friendRoutes.post('/request', async (c) => {
     .insert(friendRequestsTable)
     .values({ senderId: uid, recipientId: recipientUid })
     .returning();
+
+  const sender = existingUsers.find((user) => user.id === uid)!;
+  void notifyFriendRequest(sender, recipientUid).catch((err) =>
+    console.error('Failed to notify friend request:', err)
+  );
 
   return c.json(
     {

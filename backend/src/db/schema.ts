@@ -84,6 +84,7 @@ export const pushLogsTable = pgTable('pushLogs', {
   recipientId: uuid()
     .notNull()
     .references(() => usersTable.id),
+  type: varchar({ length: 32 }).notNull().default('ping'),
   createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' })
     .defaultNow()
     .notNull(),

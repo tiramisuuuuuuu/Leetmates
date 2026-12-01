@@ -18,6 +18,12 @@ export type ServerMessage =
       friends: FriendPresence[];
     }
   | { type: "presence:update"; friend: FriendPresence }
+  | {
+      type: "friend-request";
+      senderId: string;
+      username: string;
+      showToast: boolean;
+    }
   | { type: "error"; code: string; message: string };
 
 export type ClientMessage =
@@ -34,12 +40,19 @@ export interface PresenceState {
     onLeetcode: boolean;
     leetcodeProblem: string | null;
   };
+  friendRequestEvent?: {
+    id: string;
+    senderId: string;
+    username: string;
+    showToast: boolean;
+  } | null;
 }
 
 export const EMPTY_PRESENCE: PresenceState = {
   connected: false,
   friends: [],
   selfActivity: { onLeetcode: false, leetcodeProblem: null },
+  friendRequestEvent: null,
 };
 
 // "two-sum" -> "Two Sum"

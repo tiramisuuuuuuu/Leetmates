@@ -33,13 +33,21 @@ export interface PresenceUpdate {
   friend: FriendPresence;
 }
 
+export interface FriendRequestNotification {
+  type: 'friend-request';
+  senderId: UserId;
+  username: string;
+  showToast: boolean;
+}
+
 export interface ErrorMessage {
   type: 'error';
   code: string;
   message: string;
 }
 
-export type ServerMessage = PresenceSnapshot | PresenceUpdate | ErrorMessage;
+export type ServerMessage =
+  PresenceSnapshot | PresenceUpdate | FriendRequestNotification | ErrorMessage;
 
 export interface LeetcodeStatusMessage {
   type: 'leetcode:status';

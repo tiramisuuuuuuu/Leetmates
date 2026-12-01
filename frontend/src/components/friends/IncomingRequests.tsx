@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { fetchFriendPreviewsSchema } from "../../types/friend";
 import { fetchSignedUrl } from "../../api/supabase";
 import { FaCheck } from "react-icons/fa6";
@@ -9,6 +9,7 @@ import { apiFetch } from "../../api/apiHelper";
 import { useToast } from "../../store/toastStore";
 import { genericResponseSchema } from "../../types/generic";
 import { IoPeopleOutline } from "react-icons/io5";
+import { usePresence } from "../../store/presenceStore";
 
 interface FriendPreview {
   id: string;
@@ -118,6 +119,8 @@ export default function IncomingRequests() {
   const [data, setData] = useState<FriendPreview[]>([]);
   const [loading, setLoading] = useState(true);
   const showToast = useToast((state) => state.showToast);
+  const queryClient = useQueryClient();
+  const friendRequestEvent = usePresence((state) => state.friendRequestEvent);
 
   useEffect(() => {
     async function fetchIncomingRequests() {
@@ -140,7 +143,7 @@ export default function IncomingRequests() {
     }
 
     fetchIncomingRequests();
-  }, []);
+  }, [friendRequestEvent?.id]);
 
   async function handleAcceptRequest(uid: string) {
     try {
@@ -159,6 +162,9 @@ export default function IncomingRequests() {
       }
 
       setData((prev) => prev.filter((user) => user.id !== uid));
+      void queryClient.invalidateQueries({
+        queryKey: ["incoming_friend_requests"],
+      });
       showToast("success", "Friend added");
     } catch (err) {
       console.error("Failed to accept friend request: ", err);
@@ -183,6 +189,9 @@ export default function IncomingRequests() {
       }
 
       setData((prev) => prev.filter((user) => user.id !== uid));
+      void queryClient.invalidateQueries({
+        queryKey: ["incoming_friend_requests"],
+      });
       showToast("success", "Friend request removed");
     } catch (err) {
       console.error("Failed to delete friend request: ", err);

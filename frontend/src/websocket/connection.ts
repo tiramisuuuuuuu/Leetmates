@@ -121,6 +121,33 @@ function handleMessage(event: MessageEvent) {
   const candidate = message as Record<string, unknown>;
 
   switch (candidate.type) {
+    case "friend-request":
+      if (
+        typeof candidate.senderId !== "string" ||
+        typeof candidate.username !== "string" ||
+        typeof candidate.showToast !== "boolean"
+      )
+        return;
+      {
+        const senderId = candidate.senderId;
+        const username = candidate.username;
+        const showToast = candidate.showToast;
+        chrome.storage.local.get(PRESENCE_STORAGE_KEY).then((result) => {
+          const state =
+            (result[PRESENCE_STORAGE_KEY] as PresenceState | undefined) ??
+            EMPTY_PRESENCE;
+          writeState({
+            ...state,
+            friendRequestEvent: {
+              id: `${Date.now()}-${senderId}`,
+              senderId,
+              username,
+              showToast,
+            },
+          });
+        });
+      }
+      break;
     case "presence:snapshot":
       if (
         !isFriendPresence(candidate.self) ||
