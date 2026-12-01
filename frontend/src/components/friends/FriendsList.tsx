@@ -107,18 +107,6 @@ function FriendRow({
   const actionMenuRef = useRef<HTMLDivElement>(null);
   const showToast = useToast((state) => state.showToast);
 
-  useEffect(() => {
-    if (!showActions) return;
-    const closeOnOutsideClick = (event: PointerEvent) => {
-      if (!actionMenuRef.current?.contains(event.target as Node)) {
-        setShowActions(false);
-      }
-    };
-    document.addEventListener("pointerdown", closeOnOutsideClick);
-    return () =>
-      document.removeEventListener("pointerdown", closeOnOutsideClick);
-  }, [showActions]);
-
   async function handlePingPressed() {
     try {
       setDisablePing(true);
@@ -133,7 +121,7 @@ function FriendRow({
 
       const initialTime =
         response.status === 429
-          ? (await response.json())?.timeLeftMs ?? 5 * 60 * 1000
+          ? ((await response.json())?.timeLeftMs ?? 5 * 60 * 1000)
           : 5 * 60 * 1000;
       setTimerEnd(new Date(Date.now() + initialTime));
       setTimeout(() => {
@@ -208,36 +196,34 @@ function FriendRow({
       </div>
 
       <div className="flex shrink-0 flex-row items-center gap-1">
-        {data.isFriend &&
-          status === "offline" &&
-          data.notificationsEnabled && (
-            <button
-              aria-label={`Ping ${data.username}`}
-              className={`relative flex shrink-0 flex-row items-center gap-1 rounded-full border px-2 py-1 text-[10.5px] font-semibold transition-colors ${!disablePing ? "cursor-pointer border-clay text-clay hover:bg-clay hover:text-cream" : "border-transparent bg-ink/6 text-gray-500"}`}
-              onClick={() => !disablePing && handlePingPressed()}
-              onMouseEnter={() => disablePing && setShowTooltip(true)}
-              onMouseLeave={() => setShowTooltip(false)}
-            >
-              <MdOutlineNotificationsActive size={12} />
-              Ping
-              {showTooltip && (
-                <Menu position="top">
-                  <p className="w-14 text-ink">
-                    Ping again after{" "}
-                    {timerEnd
-                      ? Math.max(
-                          0,
-                          Math.ceil(
-                            (timerEnd.getTime() - Date.now()) / (1000 * 60),
-                          ),
-                        )
-                      : "a few"}{" "}
-                    min.
-                  </p>
-                </Menu>
-              )}
-            </button>
-          )}
+        {data.isFriend && status === "offline" && data.notificationsEnabled && (
+          <button
+            aria-label={`Ping ${data.username}`}
+            className={`relative flex shrink-0 flex-row items-center gap-1 rounded-full border px-2 py-1 text-[10.5px] font-semibold transition-colors ${!disablePing ? "cursor-pointer border-clay text-clay hover:bg-clay hover:text-cream" : "border-transparent bg-ink/6 text-gray-500"}`}
+            onClick={() => !disablePing && handlePingPressed()}
+            onMouseEnter={() => disablePing && setShowTooltip(true)}
+            onMouseLeave={() => setShowTooltip(false)}
+          >
+            <MdOutlineNotificationsActive size={12} />
+            Ping
+            {showTooltip && (
+              <Menu position="top">
+                <p className="w-14 text-ink">
+                  Ping again after{" "}
+                  {timerEnd
+                    ? Math.max(
+                        0,
+                        Math.ceil(
+                          (timerEnd.getTime() - Date.now()) / (1000 * 60),
+                        ),
+                      )
+                    : "a few"}{" "}
+                  min.
+                </p>
+              </Menu>
+            )}
+          </button>
+        )}
 
         {!data.isFriend && (
           <button className="flex shrink-0 flex-row items-center gap-1 rounded-full border border-clay px-2 py-1 text-[10.5px] font-semibold text-clay transition-colors hover:bg-clay hover:text-cream">
@@ -246,7 +232,15 @@ function FriendRow({
           </button>
         )}
 
-        <div ref={actionMenuRef} className="relative">
+        <div
+          ref={actionMenuRef}
+          className="relative"
+          onBlur={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+              setShowActions(false);
+            }
+          }}
+        >
           <button
             aria-label={`Actions for ${data.username}`}
             aria-expanded={showActions}
@@ -484,7 +478,9 @@ export default function FriendsList({
       {modalDisplayed && (
         <div className="absolute inset-12 z-40 flex items-center justify-center">
           <Modal
-            title={modalDisplayed === "add" ? "Add Friend" : "Incoming Requests"}
+            title={
+              modalDisplayed === "add" ? "Add Friend" : "Incoming Requests"
+            }
             closeModal={() => setModalDisplayed(null)}
           >
             {modalDisplayed === "add" ? <AddFriend /> : <IncomingRequests />}
@@ -494,7 +490,9 @@ export default function FriendsList({
 
       {pendingAction && (
         <ConfirmationPopup
-          title={pendingAction.kind === "remove" ? "Remove friend?" : "Report user?"}
+          title={
+            pendingAction.kind === "remove" ? "Remove friend?" : "Report user?"
+          }
           message={
             pendingAction.kind === "remove"
               ? `Remove ${pendingAction.friend.username} from your friends?`
