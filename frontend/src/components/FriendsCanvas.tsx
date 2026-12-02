@@ -51,20 +51,22 @@ function MatchLabel({ match, assetPrefix }: { match: MatchInfo; assetPrefix: str
   const sameStatus = match.reasons.includes('currentStatus') && match.currentStatus;
   const statusText = sameStatus ? (STATUS_PHRASES[match.currentStatus!] ?? 'Same status') : null;
 
+  // Plain inline content (no flex) so the label measures and slides exactly
+  // like a normal friend's text bubble.
+  const text = sameCountry ? (statusText ? `· ${statusText}` : 'Same country') : statusText;
+
   return (
-    <span className="inline-flex items-center gap-1">
+    <>
       {sameCountry && (
         <img
           src={assetPrefix + `flags/${match.countryCode}.svg`}
           alt=""
-          className="h-2.5 w-auto rounded-[1px]"
+          className="inline-block h-2.5 w-auto max-w-none align-middle rounded-[1px] mr-1 -mt-px"
           draggable={false}
         />
       )}
-      {sameCountry && !statusText && 'Same country'}
-      {sameCountry && statusText && '·'}
-      {statusText}
-    </span>
+      {text}
+    </>
   );
 }
 
@@ -117,22 +119,30 @@ function Friend({
           ? 'Offline'
           : 'Online';
 
-  useEffect(() => {
+  // Measures how far the label must slide left so its end lines up with the
+  // bubble's right padding. Uses unrounded widths (getBoundingClientRect)
+  // since offsetWidth rounds and can leave the last pixels clipped.
+  const calculateSlide = () => {
     const container = containerRef.current;
     const textElement = textRef.current;
     if (!container || !textElement) return;
 
-    const calculateSlide = () => {
-      const style = window.getComputedStyle(container);
-      const paddingX = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+    const style = window.getComputedStyle(container);
+    const paddingX = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+    const borderX = parseFloat(style.borderLeftWidth) + parseFloat(style.borderRightWidth);
 
-      const visibleWidth = container.clientWidth - paddingX;
-      const textWidth = textElement.offsetWidth;
-      const travelDistance = textWidth > visibleWidth ? visibleWidth - textWidth : 0;
+    const visibleWidth = container.getBoundingClientRect().width - borderX - paddingX;
+    const textWidth = textElement.getBoundingClientRect().width;
+    const travelDistance = textWidth > visibleWidth ? visibleWidth - textWidth : 0;
 
-      setSlideDistance(travelDistance);
-      setDuration((-1 * travelDistance) / 40);
-    };
+    setSlideDistance(travelDistance);
+    setDuration((-1 * travelDistance) / 40);
+  };
+
+  useEffect(() => {
+    const container = containerRef.current;
+    const textElement = textRef.current;
+    if (!container || !textElement) return;
 
     const observer = new ResizeObserver(calculateSlide);
     observer.observe(container);
@@ -142,6 +152,12 @@ function Friend({
       observer.disconnect();
     };
   }, []);
+
+  // Re-measure whenever the bubble's text changes.
+  const labelKey = match ? `${match.reasons.join(',')}|${match.countryCode}|${match.currentStatus}` : presenceLabel;
+  useEffect(() => {
+    calculateSlide();
+  }, [labelKey]);
 
   return (
     <div className="flex flex-col justify-center items-center relative">
@@ -170,12 +186,15 @@ function Friend({
                   }
                 : {
                     type: 'spring',
-                    stiffness: 300, // Higher = faster snap
-                    damping: 50, // Higher = less bounce
+                    stiffness: 300,
+                    damping: 50,
                     velocity: 50
                   }
             }
-            onHoverStart={() => setIsHovered(true)}
+            onHoverStart={() => {
+              calculateSlide();
+              setIsHovered(true);
+            }}
             onHoverEnd={() => setIsHovered(false)}>
             {match ? <MatchLabel match={match} assetPrefix={assetPrefix} /> : presenceLabel}
           </motion.span>

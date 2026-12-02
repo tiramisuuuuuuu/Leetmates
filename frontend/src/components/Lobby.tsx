@@ -1,22 +1,22 @@
-import { useAssetPrefix } from '../store/assetPrefixStore';
-import { useAuth } from '../store/authStore';
-import { useState } from 'react';
-import { useLobbyNav } from '../store/lobbyNavStore';
-import { IoSettingsOutline } from 'react-icons/io5';
-import Auth from './auth/Auth';
-import Profile from './auth/Profile';
-import Toast from './Toast';
-import CompleteProfile from './complete-profile/CompleteProfile';
-import { useProfileForm } from '../store/profileFormStore';
-import FriendsList from './friends/FriendsList';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import Modal from './ui/Modal';
-import EnableNotifications from './notifications/EnableNotifications';
-import SettingsPage from './settings/SettingsPage';
-import ProfilePage from './profile/ProfilePage';
-import { BsPeopleFill } from 'react-icons/bs';
-import FriendsCanvas from './FriendsCanvas';
-import { LuIdCard } from 'react-icons/lu';
+import { useAssetPrefix } from "../store/assetPrefixStore";
+import { useAuth } from "../store/authStore";
+import { useState } from "react";
+import { useLobbyNav } from "../store/lobbyNavStore";
+import { IoSettingsOutline } from "react-icons/io5";
+import Auth from "./auth/Auth";
+import Profile from "./auth/Profile";
+import Toast from "./Toast";
+import CompleteProfile from "./complete-profile/CompleteProfile";
+import { useProfileForm } from "../store/profileFormStore";
+import FriendsList from "./friends/FriendsList";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import Modal from "./ui/Modal";
+import EnableNotifications from "./notifications/EnableNotifications";
+import SettingsPage from "./settings/SettingsPage";
+import ProfilePage from "./profile/ProfilePage";
+import { BsPeopleFill } from "react-icons/bs";
+import FriendsCanvas from "./FriendsCanvas";
+import { LuIdCard } from "react-icons/lu";
 
 const queryClient = new QueryClient();
 
@@ -26,8 +26,12 @@ export default function Lobby() {
   const isLoggedIn = useAuth((state) => state.session !== null);
   const authLoading = useAuth((state) => state.loading);
   const showProfileForm = useProfileForm((state) => state.showModal);
-  const showNotificationsForm = useProfileForm((state) => state.showNotificationsModal);
-  const setShowNotificationsForm = useProfileForm((state) => state.setShowNotificationsModal);
+  const showNotificationsForm = useProfileForm(
+    (state) => state.showNotificationsModal,
+  );
+  const setShowNotificationsForm = useProfileForm(
+    (state) => state.setShowNotificationsModal,
+  );
   const modalOpen = useLobbyNav((state) => state.page);
   const setModalOpen = useLobbyNav((state) => state.openPage);
 
@@ -35,13 +39,14 @@ export default function Lobby() {
     <QueryClientProvider client={queryClient}>
       <div
         style={{
-          position: 'relative',
-          width: '100%',
-          height: '100%'
+          position: "relative",
+          width: "100%",
+          height: "100%",
         }}
-        className="[container-type:size]">
+        className="[container-type:size]"
+      >
         <img
-          src={assetPrefix + (darkMode ? 'bgDark.svg' : 'bg.svg')}
+          src={assetPrefix + (darkMode ? "bgDark.svg" : "bg.svg")}
           id="bg-image"
           alt="cozy cafe background"
           className="absolute top-0 left-0 w-full h-full object-cover select-none"
@@ -64,8 +69,13 @@ export default function Lobby() {
 
         {showNotificationsForm && (
           <div className="absolute inset-12 flex justify-center items-center">
-            <Modal title="Push Notifications" closeModal={() => setShowNotificationsForm(false)}>
-              <EnableNotifications closeModal={() => setShowNotificationsForm(false)} />
+            <Modal
+              title="Push Notifications"
+              closeModal={() => setShowNotificationsForm(false)}
+            >
+              <EnableNotifications
+                closeModal={() => setShowNotificationsForm(false)}
+              />
             </Modal>
           </div>
         )}
@@ -79,28 +89,38 @@ export default function Lobby() {
         <div className="absolute top-1 right-0 flex flex-col justify-center items-center gap-2">
           <button
             className="text-gray-500 p-0.5 pr-1.5 pl-1 bg-cream border-clay border-1 border-r-0 rounded-l-[5px]"
-            onClick={() => setModalOpen('friends')}>
+            onClick={() => setModalOpen("friends")}
+          >
             <BsPeopleFill size={14} className="text-clay-dark" />
           </button>
 
           <button
             className="text-gray-500 p-0.5 pr-1.5 pl-1 bg-cream border-clay border-1 border-r-0 rounded-l-[5px]"
-            onClick={() => setModalOpen('profile')}>
+            onClick={() => setModalOpen("profile")}
+          >
             <LuIdCard size={14} className="text-clay-dark" />
           </button>
           <button
             className="text-gray-500 p-0.5 pr-1.5 pl-1 bg-cream border-clay border-1 border-r-0 rounded-l-[5px]"
-            onClick={() => setModalOpen('settings')}>
+            onClick={() => setModalOpen("settings")}
+          >
             <IoSettingsOutline size={14} className="text-clay-dark" />
           </button>
         </div>
 
-        {modalOpen === 'friends' && <FriendsList closeModal={() => setModalOpen(null)} />}
-
-        {modalOpen === 'settings' && (
-          <SettingsPage closeModal={() => setModalOpen(null)} toggleAppearance={() => setDarkMode((prev) => !prev)} />
+        {modalOpen === "friends" && (
+          <FriendsList closeModal={() => setModalOpen(null)} />
         )}
-        {modalOpen === 'profile' && <ProfilePage closeModal={() => setModalOpen(null)} />}
+
+        {modalOpen === "settings" && (
+          <SettingsPage
+            closeModal={() => setModalOpen(null)}
+            toggleAppearance={() => setDarkMode((prev) => !prev)}
+          />
+        )}
+        {modalOpen === "profile" && (
+          <ProfilePage closeModal={() => setModalOpen(null)} />
+        )}
 
         <Toast />
       </div>

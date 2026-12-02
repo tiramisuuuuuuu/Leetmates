@@ -1,6 +1,6 @@
-import { create } from 'zustand';
+import { create } from "zustand";
 
-export type LobbyPage = 'friends' | 'profile' | 'settings';
+export type LobbyPage = "friends" | "profile" | "settings";
 
 interface LobbyNavState {
   page: LobbyPage | null;
@@ -17,7 +17,9 @@ export const useLobbyNav = create<LobbyNavState>()((set) => ({
   showMatchesOnOpen: false,
   matchesEnabled: false,
   openPage: (page) => set({ page, showMatchesOnOpen: false }),
-  openMatches: () => set({ page: 'friends', showMatchesOnOpen: true, matchesEnabled: true }),
+  openMatches: () =>
+    set({ page: "friends", showMatchesOnOpen: true, matchesEnabled: true }),
   clearShowMatches: () => set({ showMatchesOnOpen: false }),
-  toggleMatches: () => set((state) => ({ matchesEnabled: !state.matchesEnabled }))
+  toggleMatches: () =>
+    set((state) => ({ matchesEnabled: !state.matchesEnabled })),
 }));
