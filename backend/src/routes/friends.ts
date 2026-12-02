@@ -6,7 +6,16 @@ import {
   pushSubscriptionsTable,
   usersTable,
 } from '../db/schema';
-import { and, eq, exists, or, sql } from 'drizzle-orm';
+import {
+  and,
+  eq,
+  exists,
+  isNotNull,
+  ne,
+  notExists,
+  or,
+  sql,
+} from 'drizzle-orm';
 import { AppVariables } from '../types/variables';
 import { notifyNewFriendship } from '../websocket/presence-handler';
 
@@ -212,6 +221,121 @@ friendRoutes.get('/', async (c) => {
     .where(or(eq(friendsTable.user1Id, id), eq(friendsTable.user2Id, id)));
 
   return c.json(friends, 200);
+});
+
+async function getRequestorInfo(uid: string) {
+  const [requester] = await db
+    .select({
+      countryCode: usersTable.countryCode,
+      currentStatus: usersTable.currentStatus,
+      matchingPreference: usersTable.matchingPreference,
+    })
+    .from(usersTable)
+    .where(eq(usersTable.id, uid))
+    .limit(1);
+
+  return requester;
+}
+
+async function getCandidateInfo(
+  uid: string,
+  countryCode: string,
+  currentStatus: string
+) {
+  const sameCountry = eq(usersTable.countryCode, countryCode);
+  const sameStatus = eq(usersTable.currentStatus, currentStatus);
+
+  return db
+    .select({
+      id: usersTable.id,
+      username: usersTable.username,
+      profilePath: usersTable.profilePath,
+      countryCode: usersTable.countryCode,
+      currentStatus: usersTable.currentStatus,
+    })
+    .from(usersTable)
+    .where(
+      and(
+        ne(usersTable.id, uid), // exclude self
+        eq(usersTable.matchingPreference, 'everyone'), // only include users who are open to matching with everyone
+        or(sameCountry, sameStatus), // only include users who share the requester's country or status
+        notExists(
+          // exclude existing friends
+          db
+            .select()
+            .from(friendsTable)
+            .where(
+              or(
+                and(
+                  eq(friendsTable.user1Id, uid),
+                  eq(friendsTable.user2Id, usersTable.id)
+                ),
+                and(
+                  eq(friendsTable.user2Id, uid),
+                  eq(friendsTable.user1Id, usersTable.id)
+                )
+              )
+            )
+        ),
+        notExists(
+          // exclude pending friend requests
+          db
+            .select()
+            .from(friendRequestsTable)
+            .where(
+              or(
+                and(
+                  eq(friendRequestsTable.senderId, uid),
+                  eq(friendRequestsTable.recipientId, usersTable.id)
+                ),
+                and(
+                  eq(friendRequestsTable.senderId, usersTable.id),
+                  eq(friendRequestsTable.recipientId, uid)
+                )
+              )
+            )
+        )
+      )
+    )
+    .orderBy(
+      sql`CASE WHEN ${sameCountry} AND ${sameStatus} THEN 0 ELSE 1 END`,
+      sql`random()`
+    )
+    .limit(5);
+}
+
+friendRoutes.get('/matches', async (c) => {
+  const uid = c.get('uid');
+  const requester = await getRequestorInfo(uid);
+
+  if (!requester) return c.text('User not found', 404);
+  if (
+    requester.matchingPreference !== 'everyone' ||
+    !requester.countryCode ||
+    !requester.currentStatus
+  )
+    return c.json([], 200);
+
+  const candidates = await getCandidateInfo(
+    uid,
+    requester.countryCode,
+    requester.currentStatus
+  );
+
+  return c.json(
+    candidates.map(
+      ({ id, username, profilePath, countryCode, currentStatus }) => ({
+        id,
+        username,
+        profilePath,
+        matchReason: [
+          countryCode === requester.countryCode ? 'country' : null,
+          currentStatus === requester.currentStatus ? 'currentStatus' : null,
+        ].filter(Boolean),
+      })
+    ),
+    200
+  );
 });
 
 export default friendRoutes;
