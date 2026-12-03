@@ -28,6 +28,21 @@ import type { Friend } from "../types/friend";
 
 const queryClient = new QueryClient();
 
+function ClearQueryCacheOnAccountChange() {
+  const userId = useAuth((state) => state.session?.user.id ?? null);
+  const queryClient = useQueryClient();
+  const previousUserId = useRef(userId);
+
+  useEffect(() => {
+    if (previousUserId.current && previousUserId.current !== userId) {
+      queryClient.clear();
+    }
+    previousUserId.current = userId;
+  }, [userId, queryClient]);
+
+  return null;
+}
+
 function FriendRequestListener() {
   const friendRequestEvent = usePresence((state) => state.friendRequestEvent);
   const friendshipEvent = usePresence((state) => state.friendshipEvent);
@@ -108,6 +123,7 @@ export default function Lobby() {
 
   return (
     <QueryClientProvider client={queryClient}>
+      <ClearQueryCacheOnAccountChange />
       <FriendRequestListener />
       <div
         style={{
