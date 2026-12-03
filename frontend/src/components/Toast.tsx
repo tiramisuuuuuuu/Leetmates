@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { IoCheckmarkCircle, IoCloseCircle } from "react-icons/io5";
+import { MdOutlineNotificationsActive } from "react-icons/md";
 import { useToast, type ToastType } from "../store/toastStore";
 
 const DURATION = 3000;
@@ -38,17 +39,25 @@ function ToastItem({
   }, [id, dismissToast]);
 
   const isSuccess = type === "success";
+  const isNotification = type === "notification";
 
   return (
     <div
       className={`flex items-center gap-1.5 rounded-md border px-2.5 py-1 shadow-md ${
         isSuccess
           ? "bg-cream border-green-700 text-ink"
-          : "bg-cream border-red-700 text-ink"
+          : isNotification
+            ? "bg-cream-accent border-clay text-ink"
+            : "bg-cream border-red-700 text-ink"
       }`}
     >
       {isSuccess ? (
         <IoCheckmarkCircle size={14} className="shrink-0 text-green-700" />
+      ) : isNotification ? (
+        <MdOutlineNotificationsActive
+          size={14}
+          className="shrink-0 text-clay"
+        />
       ) : (
         <IoCloseCircle size={14} className="shrink-0 text-red-700" />
       )}

@@ -16,15 +16,19 @@ interface AuthState {
 export const useAuth = create<AuthState>()((set) => ({
   session: null,
   loading: true,
-  setSession: (newSession: Session | null) =>
-    set({ session: newSession, loading: false }),
+  setSession: (newSession: Session | null) => {
+    set({ session: newSession, loading: false })
+  },
   signOut: async () => {
-    await syncLoginWithNotifications(false); // before auth is invalidated
+    // Run before invalidating auth so the backend request can use the session.
+    await syncLoginWithNotifications(false);
     await supabase.auth.signOut();
+    useAuth.getState().setSession(null);
+    // clear ui states
     useProfileForm.getState().setShowModal(false);
     useProfileForm.getState().clearForm();
     useProfile.getState().clearProfile();
-    set({ session: null });
+
   },
 }));
 
