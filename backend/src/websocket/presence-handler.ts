@@ -92,15 +92,28 @@ export async function notifyNewFriendship(uidA: UserId, uidB: UserId) {
 
   if (entryA) {
     send(entryA.websocket, {
-      type: 'presence:update',
+      type: 'friendship:added',
       friend: presenceOf(userB),
+      notificationsEnabled: userB.notificationsEnabled,
     });
   }
   if (entryB) {
     send(entryB.websocket, {
-      type: 'presence:update',
+      type: 'friendship:added',
       friend: presenceOf(userA),
+      notificationsEnabled: userA.notificationsEnabled,
     });
+  }
+}
+
+export async function notifyFriendshipRemoved(uidA: UserId, uidB: UserId) {
+  const entryA = websocketMap[uidA];
+  const entryB = websocketMap[uidB];
+  if (entryA) {
+    send(entryA.websocket, { type: 'friendship:removed', friendId: uidB });
+  }
+  if (entryB) {
+    send(entryB.websocket, { type: 'friendship:removed', friendId: uidA });
   }
 }
 

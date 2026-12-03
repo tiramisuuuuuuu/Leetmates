@@ -40,6 +40,17 @@ export interface FriendRequestNotification {
   showToast: boolean;
 }
 
+export interface FriendshipAdded {
+  type: 'friendship:added';
+  friend: FriendPresence;
+  notificationsEnabled: boolean;
+}
+
+export interface FriendshipRemoved {
+  type: 'friendship:removed';
+  friendId: UserId;
+}
+
 export interface ErrorMessage {
   type: 'error';
   code: string;
@@ -47,7 +58,12 @@ export interface ErrorMessage {
 }
 
 export type ServerMessage =
-  PresenceSnapshot | PresenceUpdate | FriendRequestNotification | ErrorMessage;
+  | PresenceSnapshot
+  | PresenceUpdate
+  | FriendRequestNotification
+  | FriendshipAdded
+  | FriendshipRemoved
+  | ErrorMessage;
 
 export interface LeetcodeStatusMessage {
   type: 'leetcode:status';

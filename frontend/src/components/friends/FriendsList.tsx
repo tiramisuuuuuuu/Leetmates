@@ -12,6 +12,7 @@ import { useDarkMode } from "../../store/darkModeStore";
 import { usePresence } from "../../store/presenceStore";
 import { useToast } from "../../store/toastStore";
 import { useFriends } from "../../hooks/useFriends";
+import { useFriendsCanvas } from "../../store/friendsCanvasStore";
 import { fetchFriendPreviewsSchema } from "../../types/friend";
 import { useUserProfile } from "../../hooks/useProfile";
 import type { Friend } from "../../types/friend";
@@ -306,6 +307,7 @@ export default function FriendsList({
   const connected = usePresence((state) => state.connected);
   const [showConnectingSpinner, setShowConnectingSpinner] = useState(true);
   const presenceFriends = usePresence((state) => state.friends);
+  const removeCanvasFriend = useFriendsCanvas((state) => state.removeFriend);
   const friends = useFriends();
   const now = useNow();
   const queryClient = useQueryClient();
@@ -349,6 +351,7 @@ export default function FriendsList({
       showToast("success", isRemoval ? "Friend removed" : "Report submitted");
       setPendingAction(null);
       if (isRemoval) {
+        removeCanvasFriend(pendingAction.friend.id);
         await queryClient.invalidateQueries({ queryKey: ["friends_list"] });
       }
     } catch (error) {

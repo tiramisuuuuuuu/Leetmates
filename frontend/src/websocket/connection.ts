@@ -7,6 +7,7 @@ import {
   EMPTY_PRESENCE,
   PRESENCE_STORAGE_KEY,
   type ClientMessage,
+  type FriendshipEvent,
   type FriendPresence,
   type PresenceState,
 } from "../types/presence";
@@ -27,6 +28,8 @@ let pingTimer: ReturnType<typeof setInterval> | null = null;
 let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
 let reconnectDelay = MIN_RECONNECT_MS;
 let friends = new Map<string, FriendPresence>();
+let friendRequestEvent: PresenceState["friendRequestEvent"] = null;
+let friendshipEvent: FriendshipEvent | null = null;
 
 function writeState(state: PresenceState) {
   chrome.storage.local
@@ -39,6 +42,8 @@ function publishFriends() {
     connected: socket?.readyState === WebSocket.OPEN,
     friends: [...friends.values()],
     selfActivity: getActivity(),
+    friendRequestEvent,
+    friendshipEvent,
   });
 }
 
@@ -74,6 +79,8 @@ function sendActivity() {
     connected: socket?.readyState === WebSocket.OPEN,
     friends: [...friends.values()],
     selfActivity: activity,
+    friendRequestEvent,
+    friendshipEvent,
   });
 }
 
@@ -132,21 +139,39 @@ function handleMessage(event: MessageEvent) {
         const senderId = candidate.senderId;
         const username = candidate.username;
         const showToast = candidate.showToast;
-        chrome.storage.local.get(PRESENCE_STORAGE_KEY).then((result) => {
-          const state =
-            (result[PRESENCE_STORAGE_KEY] as PresenceState | undefined) ??
-            EMPTY_PRESENCE;
-          writeState({
-            ...state,
-            friendRequestEvent: {
-              id: `${Date.now()}-${senderId}`,
-              senderId,
-              username,
-              showToast,
-            },
-          });
-        });
+        friendRequestEvent = {
+          id: `${Date.now()}-${senderId}`,
+          senderId,
+          username,
+          showToast,
+        };
+        publishFriends();
       }
+      break;
+    case "friendship:added":
+      if (
+        !isFriendPresence(candidate.friend) ||
+        typeof candidate.notificationsEnabled !== "boolean"
+      )
+        return;
+      friends.set(candidate.friend.uid, candidate.friend);
+      friendshipEvent = {
+        id: `${Date.now()}-${candidate.friend.uid}-added`,
+        action: "added",
+        friend: candidate.friend,
+        notificationsEnabled: candidate.notificationsEnabled,
+      };
+      publishFriends();
+      break;
+    case "friendship:removed":
+      if (typeof candidate.friendId !== "string") return;
+      friends.delete(candidate.friendId);
+      friendshipEvent = {
+        id: `${Date.now()}-${candidate.friendId}-removed`,
+        action: "removed",
+        friendId: candidate.friendId,
+      };
+      publishFriends();
       break;
     case "presence:snapshot":
       if (
@@ -197,6 +222,8 @@ function connect(token: string) {
     if (pingTimer) clearInterval(pingTimer);
     pingTimer = null;
     friends.clear();
+    friendRequestEvent = null;
+    friendshipEvent = null;
     writeState(EMPTY_PRESENCE);
 
     if (!NO_RECONNECT_CODES.has(event.code)) scheduleReconnect();
@@ -214,6 +241,8 @@ function disconnect() {
   ws?.close(1000, "Client disconnect");
 
   friends.clear();
+  friendRequestEvent = null;
+  friendshipEvent = null;
   writeState(EMPTY_PRESENCE);
 }
 
@@ -242,6 +271,8 @@ function reconnectPresence() {
   pingTimer = null;
   ws?.close(1000, "Retry presence connection");
   friends.clear();
+  friendRequestEvent = null;
+  friendshipEvent = null;
   writeState(EMPTY_PRESENCE);
   void sync();
 }

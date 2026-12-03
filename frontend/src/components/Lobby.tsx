@@ -23,14 +23,20 @@ import { LuIdCard } from "react-icons/lu";
 import { useDarkMode } from "../store/darkModeStore";
 import { usePresence } from "../store/presenceStore";
 import { useToast } from "../store/toastStore";
+import { useFriendsCanvas } from "../store/friendsCanvasStore";
+import type { Friend } from "../types/friend";
 
 const queryClient = new QueryClient();
 
 function FriendRequestListener() {
   const friendRequestEvent = usePresence((state) => state.friendRequestEvent);
+  const friendshipEvent = usePresence((state) => state.friendshipEvent);
   const showToast = useToast((state) => state.showToast);
   const lastFriendRequestEvent = useRef<string | null>(null);
+  const lastFriendshipEvent = useRef<string | null>(null);
   const queryClient = useQueryClient();
+  const addCanvasFriend = useFriendsCanvas((state) => state.addFriend);
+  const removeCanvasFriend = useFriendsCanvas((state) => state.removeFriend);
 
   useEffect(() => {
     if (
@@ -49,6 +55,38 @@ function FriendRequestListener() {
       queryKey: ["incoming_friend_requests"],
     });
   }, [friendRequestEvent, queryClient, showToast]);
+
+  useEffect(() => {
+    if (!friendshipEvent || friendshipEvent.id === lastFriendshipEvent.current)
+      return;
+    lastFriendshipEvent.current = friendshipEvent.id;
+
+    queryClient.setQueryData<Record<string, Friend>>(
+      ["friends_list"],
+      (current) => {
+        if (!current) return current;
+        const updated = { ...current };
+        if (friendshipEvent.action === "removed") {
+          delete updated[friendshipEvent.friendId];
+        } else {
+          updated[friendshipEvent.friend.uid] = {
+            id: friendshipEvent.friend.uid,
+            username: friendshipEvent.friend.username,
+            profilePath: friendshipEvent.friend.profilePath,
+            isFriend: true,
+            notificationsEnabled: friendshipEvent.notificationsEnabled,
+          };
+        }
+        return updated;
+      },
+    );
+
+    if (friendshipEvent.action === "removed") {
+      removeCanvasFriend(friendshipEvent.friendId);
+    } else if (friendshipEvent.friend.status !== "offline") {
+      addCanvasFriend(friendshipEvent.friend.uid);
+    }
+  }, [friendshipEvent, queryClient, addCanvasFriend, removeCanvasFriend]);
 
   return null;
 }

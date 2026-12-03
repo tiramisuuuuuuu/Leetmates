@@ -10,7 +10,10 @@ import {
 } from '../db/schema';
 import { and, desc, eq, exists, gt, or, sql } from 'drizzle-orm';
 import { AppVariables } from '../types/variables';
-import { notifyNewFriendship } from '../websocket/presence-handler';
+import {
+  notifyFriendshipRemoved,
+  notifyNewFriendship,
+} from '../websocket/presence-handler';
 import { websocketMap } from '../websocket/map';
 import webpush, { type PushSubscription } from 'web-push';
 
@@ -116,6 +119,8 @@ friendRoutes.post('/remove', async (c) => {
   if (!removedFriendship) {
     return c.text('Friendship not found', 404);
   }
+
+  await notifyFriendshipRemoved(uid, friendUid);
 
   return c.json({ message: 'Friend removed' }, 200);
 });

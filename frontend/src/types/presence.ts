@@ -24,7 +24,22 @@ export type ServerMessage =
       username: string;
       showToast: boolean;
     }
+  | {
+      type: "friendship:added";
+      friend: FriendPresence;
+      notificationsEnabled: boolean;
+    }
+  | { type: "friendship:removed"; friendId: string }
   | { type: "error"; code: string; message: string };
+
+export type FriendshipEvent =
+  | {
+      id: string;
+      action: "added";
+      friend: FriendPresence;
+      notificationsEnabled: boolean;
+    }
+  | { id: string; action: "removed"; friendId: string };
 
 export type ClientMessage =
   | { type: "leetcode:status"; leetcodeProblem: string | null }
@@ -46,6 +61,7 @@ export interface PresenceState {
     username: string;
     showToast: boolean;
   } | null;
+  friendshipEvent?: FriendshipEvent | null;
 }
 
 export const EMPTY_PRESENCE: PresenceState = {
@@ -53,6 +69,7 @@ export const EMPTY_PRESENCE: PresenceState = {
   friends: [],
   selfActivity: { onLeetcode: false, leetcodeProblem: null },
   friendRequestEvent: null,
+  friendshipEvent: null,
 };
 
 // "two-sum" -> "Two Sum"
