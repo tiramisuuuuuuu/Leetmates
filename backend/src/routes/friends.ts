@@ -10,9 +10,10 @@ import {
 } from '../db/schema';
 import {
   and,
+  desc,
   eq,
   exists,
-  isNotNull,
+  gt,
   ne,
   notExists,
   or,
@@ -384,11 +385,21 @@ async function getRequestorInfo(uid: string) {
 
 async function getCandidateInfo(
   uid: string,
-  countryCode: string,
-  currentStatus: string
+  countryCode: string | null,
+  currentStatus: string | null
 ) {
-  const sameCountry = eq(usersTable.countryCode, countryCode);
-  const sameStatus = eq(usersTable.currentStatus, currentStatus);
+  const matchConditions = [];
+  if (countryCode) matchConditions.push(eq(usersTable.countryCode, countryCode));
+  if (currentStatus) matchConditions.push(eq(usersTable.currentStatus, currentStatus));
+
+  if (matchConditions.length === 0) return [];
+
+  const sameCountry = countryCode
+    ? eq(usersTable.countryCode, countryCode)
+    : undefined;
+  const sameStatus = currentStatus
+    ? eq(usersTable.currentStatus, currentStatus)
+    : undefined;
 
   return db
     .select({
@@ -403,7 +414,7 @@ async function getCandidateInfo(
       and(
         ne(usersTable.id, uid), // exclude self
         eq(usersTable.matchingPreference, 'everyone'), // only include users who are open to matching with everyone
-        or(sameCountry, sameStatus), // only include users who share the requester's country or status
+        or(...matchConditions), // match any profile fields the requester has provided
         notExists(
           // exclude existing friends
           db
@@ -443,7 +454,9 @@ async function getCandidateInfo(
       )
     )
     .orderBy(
-      sql`CASE WHEN ${sameCountry} AND ${sameStatus} THEN 0 ELSE 1 END`,
+      sameCountry && sameStatus
+        ? sql`CASE WHEN ${sameCountry} AND ${sameStatus} THEN 0 ELSE 1 END`
+        : sql`0`,
       sql`random()`
     )
     .limit(5);
@@ -456,8 +469,7 @@ friendRoutes.get('/matches', async (c) => {
   if (!requester) return c.text('User not found', 404);
   if (
     requester.matchingPreference !== 'everyone' ||
-    !requester.countryCode ||
-    !requester.currentStatus
+    (!requester.countryCode && !requester.currentStatus)
   )
     return c.json([], 200);
 
@@ -474,8 +486,12 @@ friendRoutes.get('/matches', async (c) => {
         username,
         profilePath,
         matchReason: [
-          countryCode === requester.countryCode ? 'country' : null,
-          currentStatus === requester.currentStatus ? 'currentStatus' : null,
+          requester.countryCode && countryCode === requester.countryCode
+            ? 'country'
+            : null,
+          requester.currentStatus && currentStatus === requester.currentStatus
+            ? 'currentStatus'
+            : null,
         ].filter(Boolean),
       })
     ),

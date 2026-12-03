@@ -510,13 +510,6 @@ export default function FriendsList({
               Suggest Matches: {matchesEnabled ? "On" : "Off"}
             </button>
           )}
-          <button
-            aria-label="Incoming friend requests"
-            className="relative rounded-full bg-cream border border-clay text-clay hover:bg-clay hover:text-cream shadow-sm w-6 h-6 cursor-pointer transition-colors flex justify-center items-center"
-            onClick={() => setModalDisplayed("friendRequest")}
-          >
-            <CiInboxIn size={15} />
-          </button>
           {incomingRequests.length > 0 && (
             <button
               aria-label="Incoming friend requests"
