@@ -14,7 +14,7 @@ import {
   notifyFriendshipRemoved,
   notifyNewFriendship,
 } from '../websocket/presence-handler';
-import { websocketMap } from '../websocket/map';
+import { sendToUser, websocketMap } from '../websocket/map';
 import webpush, { type PushSubscription } from 'web-push';
 
 const friendRoutes = new Hono<{ Variables: AppVariables }>();
@@ -39,21 +39,19 @@ async function notifyFriendRequest(
     .orderBy(desc(pushLogsTable.createdAt))
     .limit(1);
   const connected = websocketMap[recipientId];
-  if (connected) {
+  if (connected && connected.connections.size > 0) {
     try {
       if (!recentNotification) {
         await db
           .insert(pushLogsTable)
           .values({ senderId: sender.id, recipientId, type: 'friend_request' });
       }
-      connected.websocket.send(
-        JSON.stringify({
+      sendToUser(recipientId, JSON.stringify({
           type: 'friend-request',
           senderId: sender.id,
           username: sender.username,
           showToast: !recentNotification,
-        })
-      );
+        }));
       return;
     } catch (error) {
       console.error('Failed to send friend request over websocket:', error);

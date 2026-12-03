@@ -1,5 +1,5 @@
 import type { WSContext } from 'hono/ws';
-import { websocketMap } from './map';
+import { sendToUser, websocketMap } from './map';
 import {
   ClientMessage,
   FriendPresence,
@@ -74,8 +74,7 @@ async function broadcastToFriends(
   const update: PresenceUpdate = { type: 'presence:update', friend: presence };
 
   friends.forEach((friend) => {
-    const entry = websocketMap[friend.id];
-    if (entry) send(entry.websocket, update);
+    sendToUser(friend.id, JSON.stringify(update));
   });
 }
 
@@ -87,34 +86,25 @@ export async function notifyNewFriendship(uidA: UserId, uidB: UserId) {
   ]);
   if (!userA || !userB) return;
 
-  const entryA = websocketMap[uidA];
-  const entryB = websocketMap[uidB];
-
-  if (entryA) {
-    send(entryA.websocket, {
+  if (websocketMap[uidA]) {
+    sendToUser(uidA, JSON.stringify({
       type: 'friendship:added',
       friend: presenceOf(userB),
       notificationsEnabled: userB.notificationsEnabled,
-    });
+    }));
   }
-  if (entryB) {
-    send(entryB.websocket, {
+  if (websocketMap[uidB]) {
+    sendToUser(uidB, JSON.stringify({
       type: 'friendship:added',
       friend: presenceOf(userA),
       notificationsEnabled: userA.notificationsEnabled,
-    });
+    }));
   }
 }
 
 export async function notifyFriendshipRemoved(uidA: UserId, uidB: UserId) {
-  const entryA = websocketMap[uidA];
-  const entryB = websocketMap[uidB];
-  if (entryA) {
-    send(entryA.websocket, { type: 'friendship:removed', friendId: uidB });
-  }
-  if (entryB) {
-    send(entryB.websocket, { type: 'friendship:removed', friendId: uidA });
-  }
+  sendToUser(uidA, JSON.stringify({ type: 'friendship:removed', friendId: uidB }));
+  sendToUser(uidB, JSON.stringify({ type: 'friendship:removed', friendId: uidA }));
 }
 
 export function createPresenceHandler(
@@ -130,7 +120,7 @@ export function createPresenceHandler(
   let leetcodeProblem: string | null = null;
   let ready = false;
 
-  const isCurrent = () => websocketMap[userId]?.connectionId === connectionId;
+  const hasConnection = () => websocketMap[userId]?.connections.has(connectionId) ?? false;
 
   return {
     async onOpen(_event: Event, ws: WSContext) {
@@ -145,37 +135,27 @@ export function createPresenceHandler(
         return;
       }
 
-      // Only one live connection per user; replace any older one.
-      const previous = websocketMap[userId];
-      // A newer handshake may have finished while this one was loading user data.
-      if (previous && previous.connectionId > connectionId) {
-        ws.close(4000, 'Replaced by newer connection');
-        return;
-      }
-      if (previous) {
-        try {
-          previous.websocket.close(4000, 'Replaced by new connection');
-        } catch (error) {
-          console.error('Failed to close replaced websocket:', error);
-        }
-      }
-
-      websocketMap[userId] = {
-        connectionId,
-        websocket: ws,
+      const existing = websocketMap[userId];
+      const entry = existing ?? {
+        connections: new Map(),
         presence: {
           uid: user.id,
           username: user.username,
           profilePath: user.profilePath,
-          status: leetcodeProblem ? 'solving' : 'online',
-          leetcodeProblem,
+          status: 'online' as const,
+          leetcodeProblem: null,
           lastSeen: user.lastSeen?.toISOString() ?? null,
         },
       };
+      entry.connections.set(connectionId, { websocket: ws, leetcodeProblem });
+      websocketMap[userId] = entry;
+      const activeProblem = [...entry.connections.values()].find((item) => item.leetcodeProblem);
+      entry.presence.leetcodeProblem = activeProblem?.leetcodeProblem ?? null;
+      entry.presence.status = activeProblem ? 'solving' : 'online';
       ready = true;
 
       const friends = await dependencies.getFriendList(userId);
-      if (!isCurrent()) return;
+      if (!hasConnection()) return;
 
       const snapshot: PresenceSnapshot = {
         type: 'presence:snapshot',
@@ -184,11 +164,7 @@ export function createPresenceHandler(
       };
       send(ws, snapshot);
 
-      await broadcastToFriends(
-        userId,
-        websocketMap[userId]!.presence,
-        dependencies.getFriendList
-      );
+      await broadcastToFriends(userId, websocketMap[userId]!.presence, dependencies.getFriendList);
     },
 
     async onMessage(event: MessageEvent) {
@@ -209,11 +185,14 @@ export function createPresenceHandler(
       if (problem === leetcodeProblem) return;
       leetcodeProblem = problem;
 
-      if (!ready || !isCurrent()) return;
+      if (!ready || !hasConnection()) return;
 
       const self = websocketMap[userId]!;
-      self.presence.leetcodeProblem = problem;
-      self.presence.status = problem ? 'solving' : 'online';
+      const connection = self.connections.get(connectionId)!;
+      connection.leetcodeProblem = problem;
+      const activeProblem = [...self.connections.values()].find((item) => item.leetcodeProblem);
+      self.presence.leetcodeProblem = activeProblem?.leetcodeProblem ?? null;
+      self.presence.status = activeProblem ? 'solving' : 'online';
 
       await broadcastToFriends(
         userId,
@@ -223,9 +202,18 @@ export function createPresenceHandler(
     },
 
     async onClose() {
-      if (!isCurrent()) return; // an older, replaced connection
+      if (!hasConnection()) return;
 
       const entry = websocketMap[userId]!;
+      entry.connections.delete(connectionId);
+      if (entry.connections.size > 0) {
+        const activeProblem = [...entry.connections.values()].find((item) => item.leetcodeProblem);
+        entry.presence.leetcodeProblem = activeProblem?.leetcodeProblem ?? null;
+        entry.presence.status = activeProblem ? 'solving' : 'online';
+        await broadcastToFriends(userId, { ...entry.presence }, dependencies.getFriendList);
+        return;
+      }
+
       delete websocketMap[userId];
       const lastSeen = new Date();
       try {
