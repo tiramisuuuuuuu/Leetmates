@@ -12,12 +12,12 @@ import {
   IoTrashOutline,
 } from "react-icons/io5";
 import { useAssetPrefix } from "../../store/assetPrefixStore";
-import ConfirmationPopup from "../ui/ConfirmationPopup";
-import { apiFetch } from "../../api/apiHelper";
+import ContactTeam from "./ContactTeam";
+import DeleteAccount from "./DeleteAccount";
 import { useAuth } from "../../store/authStore";
 import { useToast } from "../../store/toastStore";
-
-const TEAM_EMAIL = "leetmates.support@gmail.com";
+import { apiFetch } from "../../api/apiHelper";
+import ConfirmationPopup from "../ui/ConfirmationPopup";
 
 function SettingButton({
   icon,
@@ -92,7 +92,11 @@ export default function SettingsPage({
       <div className="relative flex flex-row justify-between items-center py-2 px-3 h-[45px]">
         <button
           onClick={() => {
-            isMainPage ? closeModal() : setSubpage(null);
+            if (isMainPage) {
+              closeModal();
+            } else {
+              setSubpage(null);
+            }
           }}
           className="flex flex-row items-center gap-1 text-ink-muted hover:text-ink text-xs font-semibold cursor-pointer rounded-full  transition-colors"
         >
@@ -145,36 +149,15 @@ export default function SettingsPage({
         )}
 
         {subpage === "Notifications" && <Notifications />}
-        {subpage === "Contact the Team" && (
-          <div className="flex flex-col gap-2 p-4 text-ink">
-            <p className="text-xs leading-relaxed text-ink-muted">
-              You can contact the Leetmates team by email:
-            </p>
-            <a
-              className="text-xs font-semibold text-clay-dark underline underline-offset-2"
-              href={`mailto:${TEAM_EMAIL}`}
-            >
-              {TEAM_EMAIL}
-            </a>
-          </div>
-        )}
+        {subpage === "Contact the Team" && <ContactTeam />}
         {subpage === "Delete Account" && (
-          <div className="flex flex-col gap-3 p-4 text-ink">
-            <p className="text-xs leading-relaxed text-ink-muted">
-              Deleting your account permanently removes your profile, profile
-              images, and related account data.
-            </p>
-            <button
-              type="button"
-              disabled={deleting}
-              onClick={() => setConfirmDelete(true)}
-              className="rounded-md bg-red-700 px-3 py-2 text-xs font-semibold text-white hover:bg-red-800 disabled:opacity-50"
-            >
-              Delete my account
-            </button>
-          </div>
+          <DeleteAccount
+            setConfirmDelete={setConfirmDelete}
+            deleting={deleting}
+          />
         )}
       </div>
+
       {confirmDelete && (
         <ConfirmationPopup
           title="Delete your account?"

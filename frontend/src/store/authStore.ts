@@ -55,7 +55,6 @@ export function initAuth() {
     useAuth.getState().setSession(newSession);
   });
 
-  
   const onStorageChanged = (
     changes: { [key: string]: chrome.storage.StorageChange },
     areaName: string,
