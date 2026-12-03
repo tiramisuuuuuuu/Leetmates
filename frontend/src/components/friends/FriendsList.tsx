@@ -1,18 +1,25 @@
 import { CiInboxIn } from "react-icons/ci";
 import { IoIosAdd, IoIosArrowBack } from "react-icons/io";
 import { TbDotsVertical } from "react-icons/tb";
-import { useEffect, useState } from "react";
+import { MdPersonAdd } from "react-icons/md";
+import { HiSparkles } from "react-icons/hi2";
+import { useEffect, useRef, useState } from "react";
+import { useLobbyNav } from "../../store/lobbyNavStore";
 import { useQuery } from "@tanstack/react-query";
 import { fetchSignedUrl } from "../../api/supabase";
 import { useAssetPrefix } from "../../store/assetPrefixStore";
 import { usePresence } from "../../store/presenceStore";
 import { useFriends } from "../../hooks/useFriends";
+import { useMatches } from "../../hooks/useMatches";
+import { useUserProfile } from "../../hooks/useProfile";
+import { apiFetch } from "../../api/apiHelper";
+import { useToast } from "../../store/toastStore";
 import {
   formatProblemSlug,
   type FriendPresence,
   type PresenceStatus,
 } from "../../types/presence";
-import type { Friend as FriendData } from "../../types/friend";
+import type { Friend as FriendData, SuggestedMatch } from "../../types/friend";
 import Modal from "../ui/Modal";
 import AddFriend from "./AddFriend";
 import IncomingRequests from "./IncomingRequests";
@@ -144,6 +151,70 @@ function FriendRow({
   );
 }
 
+function MatchRow({
+  match,
+  assetPrefix,
+  onSendRequest,
+}: {
+  match: SuggestedMatch;
+  assetPrefix: string;
+  onSendRequest: (uid: string) => Promise<void>;
+}) {
+  const [sending, setSending] = useState(false);
+  const { data: signedUrl } = useQuery({
+    queryKey: ["profilePhoto", match.profilePath],
+    queryFn: () => fetchSignedUrl(match.profilePath!),
+    enabled: !!match.profilePath,
+    staleTime: 55 * 60 * 1000,
+  });
+  const reasons = match.matchReason
+    .map((reason) => (reason === "country" ? "country" : "current status"))
+    .join(" and ");
+
+  async function handleSend() {
+    setSending(true);
+    try {
+      await onSendRequest(match.id);
+    } finally {
+      setSending(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-row items-center gap-2 py-2 px-1">
+      <div className="relative shrink-0">
+        <img
+          src={signedUrl ?? assetPrefix + "defaultProfile.svg"}
+          alt={match.username}
+          className="rounded-full w-8 h-8 bg-white object-cover border-2 border-clay/60"
+          draggable={false}
+        />
+        <span
+          aria-hidden
+          className="absolute -bottom-0.5 -right-0.5 flex justify-center items-center w-3.5 h-3.5 rounded-full bg-clay text-cream border border-cream"
+        >
+          <HiSparkles size={8} />
+        </span>
+      </div>
+      <div className="flex-1 min-w-0 flex flex-col items-start leading-tight">
+        <span className="font-semibold text-[13px] text-ink truncate max-w-full">
+          {match.username}
+        </span>
+        <span className="text-[10.5px] text-ink/50">Same {reasons}</span>
+      </div>
+      <button
+        onClick={handleSend}
+        disabled={sending}
+        aria-label={`Send friend request to ${match.username}`}
+        title="Send friend request"
+        className="shrink-0 p-1 rounded-full text-clay hover:bg-clay/10 cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-default"
+      >
+        <MdPersonAdd size={16} />
+      </button>
+    </div>
+  );
+}
+
 function MenuHeading({ label, count }: { label: string; count: number }) {
   return (
     <div className="flex flex-row items-center gap-2 px-1 pt-3 pb-1">
@@ -166,6 +237,29 @@ export default function FriendsList({
   const connected = usePresence((state) => state.connected);
   const presenceFriends = usePresence((state) => state.friends);
   const friends = useFriends();
+
+  const profile = useUserProfile();
+  const canMatch = profile?.matchingPreference === "everyone";
+  const [openedFromMatch] = useState(
+    () => useLobbyNav.getState().showMatchesOnOpen,
+  );
+  const clearShowMatches = useLobbyNav((state) => state.clearShowMatches);
+  const matchesEnabled = useLobbyNav((state) => state.matchesEnabled);
+  const toggleMatches = useLobbyNav((state) => state.toggleMatches);
+  const matchesActive = matchesEnabled && canMatch;
+  const matchesQuery = useMatches(matchesActive);
+  const matchesSectionRef = useRef<HTMLDivElement>(null);
+  const showToast = useToast((state) => state.showToast);
+
+  useEffect(() => {
+    clearShowMatches();
+  }, [clearShowMatches]);
+
+  useEffect(() => {
+    if (openedFromMatch && matchesQuery.data) {
+      matchesSectionRef.current?.scrollIntoView({ block: "start" });
+    }
+  }, [openedFromMatch, matchesQuery.data]);
   const now = useNow();
 
   const presenceById = new Map(
@@ -186,6 +280,21 @@ export default function FriendsList({
     ({ presence }) => (presence?.status ?? "offline") === "offline",
   );
 
+  async function sendFriendRequest(uid: string) {
+    try {
+      const response = await apiFetch("/friends/request", {
+        method: "POST",
+        body: JSON.stringify({ recipientUid: uid }),
+      });
+      if (!response.ok) throw new Error(await response.text());
+      showToast("success", "Friend request sent");
+      await matchesQuery.refetch();
+    } catch (error) {
+      console.error("Failed to send friend request:", error);
+      showToast("error", "Error sending request");
+    }
+  }
+
   return (
     <div className="absolute top-0 left-0 w-full h-full bg-cream/90 flex flex-col text-xs text-start overflow-hidden">
       <div className="relative flex flex-row justify-between items-center py-2 px-3">
@@ -197,6 +306,15 @@ export default function FriendsList({
           Lobby
         </button>
         <div className="flex flex-row gap-1">
+          {canMatch && (
+            <button
+              aria-pressed={matchesEnabled}
+              onClick={toggleMatches}
+              className={`rounded-full border px-2 h-6 text-[10px] font-semibold cursor-pointer transition-colors ${matchesEnabled ? "bg-clay text-cream border-clay" : "bg-cream text-clay border-clay hover:bg-clay hover:text-cream"}`}
+            >
+              Suggest Matches: {matchesEnabled ? "On" : "Off"}
+            </button>
+          )}
           <button
             aria-label="Incoming friend requests"
             className="relative rounded-full bg-cream border border-clay text-clay hover:bg-clay hover:text-cream shadow-sm w-6 h-6 cursor-pointer transition-colors flex justify-center items-center"
@@ -222,9 +340,14 @@ export default function FriendsList({
           <div className="flex-1 flex justify-center items-center text-ink/50">
             Connecting…
           </div>
-        ) : sorted.length === 0 ? (
-          <div className="flex-1 flex justify-center items-center text-ink/50">
-            No friends yet — add one with the + button
+        ) : sorted.length === 0 && !matchesActive ? (
+          <div className="flex-1 flex flex-col justify-center items-center gap-1 px-6 text-center text-ink/50">
+            <span>No friends yet — add one with the + button</span>
+            {profile && !canMatch && (
+              <span className="text-[10.5px] text-ink/40">
+                Turn on matching in your profile to discover new friends.
+              </span>
+            )}
           </div>
         ) : (
           <div className="flex flex-col px-3 pb-2 divide-y divide-ink/[0.06]">
@@ -252,6 +375,34 @@ export default function FriendsList({
                 />
               ))}
             </div>
+            {matchesActive && (
+              <div ref={matchesSectionRef}>
+                <MenuHeading
+                  label="Suggested Matches"
+                  count={matchesQuery.data?.length ?? 0}
+                />
+                {matchesQuery.isLoading ? (
+                  <p className="py-2 px-1 text-ink/50">Finding matches…</p>
+                ) : matchesQuery.isError ? (
+                  <p className="py-2 px-1 text-red-600">
+                    Could not load matches.
+                  </p>
+                ) : matchesQuery.data?.length ? (
+                  matchesQuery.data.map((match) => (
+                    <MatchRow
+                      key={match.id}
+                      match={match}
+                      assetPrefix={assetPrefix}
+                      onSendRequest={sendFriendRequest}
+                    />
+                  ))
+                ) : (
+                  <p className="py-2 px-1 text-ink/50">
+                    No matches right now — check back later.
+                  </p>
+                )}
+              </div>
+            )}
           </div>
         )}
       </div>
