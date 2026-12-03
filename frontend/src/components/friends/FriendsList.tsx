@@ -651,9 +651,20 @@ export default function FriendsList({
                     />
                   ))
                 ) : (
-                  <p className="py-2 px-1 text-ink/50">
-                    No matches right now — check back later.
-                  </p>
+                  <div
+                    aria-live="polite"
+                    className="my-2 flex flex-col items-center rounded-lg border border-dashed border-clay/30 bg-cream-muted/70 px-3 py-4 text-center"
+                  >
+                    <span className="mb-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-clay/10 text-clay">
+                      <HiSparkles size={14} />
+                    </span>
+                    <p className="text-[11px] font-semibold text-ink">
+                      No study buddies at the café yet
+                    </p>
+                    <p className="mt-1 max-w-52 text-[10px] leading-relaxed text-ink-muted">
+                      Keep your seat warm. New Leetmates may join soon.
+                    </p>
+                  </div>
                 )}
               </div>
             )}
