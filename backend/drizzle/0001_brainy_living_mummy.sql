@@ -1,0 +1,1 @@
+ALTER TABLE "pushLogs" ADD COLUMN "type" varchar(32) DEFAULT 'ping' NOT NULL;

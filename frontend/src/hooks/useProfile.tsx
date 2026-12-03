@@ -3,9 +3,11 @@ import { useProfile } from "../store/profileStore";
 import { apiFetch } from "../api/apiHelper";
 import { fetchProfileSchema } from "../types/profile";
 import { useProfileForm } from "../store/profileFormStore";
+import { useAuth } from "../store/authStore";
 
 export function useUserProfile() {
   const profile = useProfile((state) => state.profile);
+  const isLoggedIn = useAuth((state) => state.session !== null);
 
   useEffect(() => {
     async function fetchProfile() {
@@ -26,11 +28,13 @@ export function useUserProfile() {
     }
 
     if (!profile) {
-      fetchProfile();
+      if (isLoggedIn) {
+        fetchProfile();
+      }
     } else {
       useProfileForm.getState().initForm(profile);
     }
-  }, [profile]);
+  }, [profile, isLoggedIn]);
 
   return profile;
 }

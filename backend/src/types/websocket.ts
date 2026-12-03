@@ -17,8 +17,7 @@ export interface FriendPresence {
 }
 
 export interface WebsocketElement {
-  connectionId: number;
-  websocket: WSContext;
+  connections: Map<number, { websocket: WSContext; leetcodeProblem: string | null }>;
   presence: FriendPresence;
 }
 
@@ -33,13 +32,37 @@ export interface PresenceUpdate {
   friend: FriendPresence;
 }
 
+export interface FriendRequestNotification {
+  type: 'friend-request';
+  senderId: UserId;
+  username: string;
+  showToast: boolean;
+}
+
+export interface FriendshipAdded {
+  type: 'friendship:added';
+  friend: FriendPresence;
+  notificationsEnabled: boolean;
+}
+
+export interface FriendshipRemoved {
+  type: 'friendship:removed';
+  friendId: UserId;
+}
+
 export interface ErrorMessage {
   type: 'error';
   code: string;
   message: string;
 }
 
-export type ServerMessage = PresenceSnapshot | PresenceUpdate | ErrorMessage;
+export type ServerMessage =
+  | PresenceSnapshot
+  | PresenceUpdate
+  | FriendRequestNotification
+  | FriendshipAdded
+  | FriendshipRemoved
+  | ErrorMessage;
 
 export interface LeetcodeStatusMessage {
   type: 'leetcode:status';

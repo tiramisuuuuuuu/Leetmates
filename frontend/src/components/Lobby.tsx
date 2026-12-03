@@ -1,33 +1,115 @@
 import { useAssetPrefix } from "../store/assetPrefixStore";
 import { useAuth } from "../store/authStore";
-import { useState } from "react";
-import { IoSettingsOutline, IoSettingsSharp } from "react-icons/io5";
+import { useEffect, useRef, useState } from "react";
+import { IoSettingsOutline } from "react-icons/io5";
 import Auth from "./auth/Auth";
 import Profile from "./auth/Profile";
 import Toast from "./Toast";
 import CompleteProfile from "./complete-profile/CompleteProfile";
 import { useProfileForm } from "../store/profileFormStore";
 import FriendsList from "./friends/FriendsList";
-import { FaUserFriends } from "react-icons/fa";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  QueryClient,
+  QueryClientProvider,
+  useQueryClient,
+} from "@tanstack/react-query";
 import Modal from "./ui/Modal";
 import EnableNotifications from "./notifications/EnableNotifications";
 import SettingsPage from "./settings/SettingsPage";
 import ProfilePage from "./profile/ProfilePage";
-import { BsPeopleFill, BsPersonCircle } from "react-icons/bs";
+import { BsPeopleFill } from "react-icons/bs";
 import FriendsCanvas from "./FriendsCanvas";
-import { MdPerson } from "react-icons/md";
-import { FaAddressCard, FaRegAddressCard } from "react-icons/fa6";
 import { LuIdCard } from "react-icons/lu";
-import { RiSettings3Line } from "react-icons/ri";
-import { LiaUserFriendsSolid } from "react-icons/lia";
-import { IoIosSettings, IoMdPeople } from "react-icons/io";
+import { useDarkMode } from "../store/darkModeStore";
+import { usePresence } from "../store/presenceStore";
+import { useToast } from "../store/toastStore";
+import { useFriendsCanvas } from "../store/friendsCanvasStore";
+import type { Friend } from "../types/friend";
 
 const queryClient = new QueryClient();
 
+function ClearQueryCacheOnAccountChange() {
+  const userId = useAuth((state) => state.session?.user.id ?? null);
+  const queryClient = useQueryClient();
+  const previousUserId = useRef(userId);
+
+  useEffect(() => {
+    if (previousUserId.current && previousUserId.current !== userId) {
+      queryClient.clear();
+    }
+    previousUserId.current = userId;
+  }, [userId, queryClient]);
+
+  return null;
+}
+
+function FriendRequestListener() {
+  const friendRequestEvent = usePresence((state) => state.friendRequestEvent);
+  const friendshipEvent = usePresence((state) => state.friendshipEvent);
+  const showToast = useToast((state) => state.showToast);
+  const lastFriendRequestEvent = useRef<string | null>(null);
+  const lastFriendshipEvent = useRef<string | null>(null);
+  const queryClient = useQueryClient();
+  const addCanvasFriend = useFriendsCanvas((state) => state.addFriend);
+  const removeCanvasFriend = useFriendsCanvas((state) => state.removeFriend);
+
+  useEffect(() => {
+    if (
+      !friendRequestEvent ||
+      friendRequestEvent.id === lastFriendRequestEvent.current
+    )
+      return;
+    lastFriendRequestEvent.current = friendRequestEvent.id;
+    if (friendRequestEvent.showToast) {
+      showToast(
+        "notification",
+        `${friendRequestEvent.username} sent you a friend request`,
+      );
+    }
+    void queryClient.invalidateQueries({
+      queryKey: ["incoming_friend_requests"],
+    });
+  }, [friendRequestEvent, queryClient, showToast]);
+
+  useEffect(() => {
+    if (!friendshipEvent || friendshipEvent.id === lastFriendshipEvent.current)
+      return;
+    lastFriendshipEvent.current = friendshipEvent.id;
+
+    queryClient.setQueryData<Record<string, Friend>>(
+      ["friends_list"],
+      (current) => {
+        if (!current) return current;
+        const updated = { ...current };
+        if (friendshipEvent.action === "removed") {
+          delete updated[friendshipEvent.friendId];
+        } else {
+          updated[friendshipEvent.friend.uid] = {
+            id: friendshipEvent.friend.uid,
+            username: friendshipEvent.friend.username,
+            profilePath: friendshipEvent.friend.profilePath,
+            isFriend: true,
+            notificationsEnabled: friendshipEvent.notificationsEnabled,
+          };
+        }
+        return updated;
+      },
+    );
+
+    if (friendshipEvent.action === "removed") {
+      removeCanvasFriend(friendshipEvent.friendId);
+    } else if (friendshipEvent.friend.status !== "offline") {
+      addCanvasFriend(friendshipEvent.friend.uid);
+    }
+  }, [friendshipEvent, queryClient, addCanvasFriend, removeCanvasFriend]);
+
+  return null;
+}
+
 export default function Lobby() {
   const assetPrefix = useAssetPrefix((state) => state.assetPrefix);
-  const [darkMode, setDarkMode] = useState(false);
+  const darkMode = useDarkMode((state) => state.darkMode);
+  const toggleAppearance = useDarkMode((state) => state.toggleDarkMode);
   const isLoggedIn = useAuth((state) => state.session !== null);
   const authLoading = useAuth((state) => state.loading);
   const showProfileForm = useProfileForm((state) => state.showModal);
@@ -41,13 +123,15 @@ export default function Lobby() {
 
   return (
     <QueryClientProvider client={queryClient}>
+      <ClearQueryCacheOnAccountChange />
+      <FriendRequestListener />
       <div
         style={{
           position: "relative",
           width: "100%",
           height: "100%",
         }}
-        className="[container-type:size]"
+        className={`[container-type:size] ${darkMode ? "theme-dark" : "theme-light"}`}
       >
         <img
           src={assetPrefix + (darkMode ? "bgDark.svg" : "bg.svg")}
@@ -119,7 +203,7 @@ export default function Lobby() {
         {modalOpen === "settings" && (
           <SettingsPage
             closeModal={() => setModalOpen(null)}
-            toggleAppearance={() => setDarkMode((prev) => !prev)}
+            toggleAppearance={toggleAppearance}
           />
         )}
         {modalOpen === "profile" && (
