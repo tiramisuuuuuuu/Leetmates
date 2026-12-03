@@ -6,6 +6,20 @@ import { useProfileForm } from "./profileFormStore";
 import { useProfile } from "./profileStore";
 import { syncLoginWithNotifications } from "../api/enableNotifications";
 
+let signOutCleanupDone = false;
+
+async function clearSignedOutState() {
+  if (signOutCleanupDone) return;
+  signOutCleanupDone = true;
+
+  // Clear user-scoped UI state immediately; notification sync is best effort
+  // when the sign-out originated in another extension context.
+  useProfileForm.getState().setShowModal(false);
+  useProfileForm.getState().clearForm();
+  useProfile.getState().clearProfile();
+  await syncLoginWithNotifications(false);
+}
+
 interface AuthState {
   session: Session | null;
   loading: boolean;
@@ -16,15 +30,17 @@ interface AuthState {
 export const useAuth = create<AuthState>()((set) => ({
   session: null,
   loading: true,
-  setSession: (newSession: Session | null) =>
-    set({ session: newSession, loading: false }),
+  setSession: (newSession: Session | null) => {
+    const hadSession = useAuth.getState().session !== null;
+    if (newSession) signOutCleanupDone = false;
+    set({ session: newSession, loading: false });
+    if (!newSession && hadSession) void clearSignedOutState();
+  },
   signOut: async () => {
-    await syncLoginWithNotifications(false); // before auth is invalidated
+    // Run before invalidating auth so the backend request can use the session.
+    await clearSignedOutState();
     await supabase.auth.signOut();
-    useProfileForm.getState().setShowModal(false);
-    useProfileForm.getState().clearForm();
-    useProfile.getState().clearProfile();
-    set({ session: null });
+    useAuth.getState().setSession(null);
   },
 }));
 
