@@ -87,24 +87,36 @@ export async function notifyNewFriendship(uidA: UserId, uidB: UserId) {
   if (!userA || !userB) return;
 
   if (websocketMap[uidA]) {
-    sendToUser(uidA, JSON.stringify({
-      type: 'friendship:added',
-      friend: presenceOf(userB),
-      notificationsEnabled: userB.notificationsEnabled,
-    }));
+    sendToUser(
+      uidA,
+      JSON.stringify({
+        type: 'friendship:added',
+        friend: presenceOf(userB),
+        notificationsEnabled: userB.notificationsEnabled,
+      })
+    );
   }
   if (websocketMap[uidB]) {
-    sendToUser(uidB, JSON.stringify({
-      type: 'friendship:added',
-      friend: presenceOf(userA),
-      notificationsEnabled: userA.notificationsEnabled,
-    }));
+    sendToUser(
+      uidB,
+      JSON.stringify({
+        type: 'friendship:added',
+        friend: presenceOf(userA),
+        notificationsEnabled: userA.notificationsEnabled,
+      })
+    );
   }
 }
 
 export async function notifyFriendshipRemoved(uidA: UserId, uidB: UserId) {
-  sendToUser(uidA, JSON.stringify({ type: 'friendship:removed', friendId: uidB }));
-  sendToUser(uidB, JSON.stringify({ type: 'friendship:removed', friendId: uidA }));
+  sendToUser(
+    uidA,
+    JSON.stringify({ type: 'friendship:removed', friendId: uidB })
+  );
+  sendToUser(
+    uidB,
+    JSON.stringify({ type: 'friendship:removed', friendId: uidA })
+  );
 }
 
 export function createPresenceHandler(
@@ -120,7 +132,8 @@ export function createPresenceHandler(
   let leetcodeProblem: string | null = null;
   let ready = false;
 
-  const hasConnection = () => websocketMap[userId]?.connections.has(connectionId) ?? false;
+  const hasConnection = () =>
+    websocketMap[userId]?.connections.has(connectionId) ?? false;
 
   return {
     async onOpen(_event: Event, ws: WSContext) {
@@ -149,7 +162,9 @@ export function createPresenceHandler(
       };
       entry.connections.set(connectionId, { websocket: ws, leetcodeProblem });
       websocketMap[userId] = entry;
-      const activeProblem = [...entry.connections.values()].find((item) => item.leetcodeProblem);
+      const activeProblem = [...entry.connections.values()].find(
+        (item) => item.leetcodeProblem
+      );
       entry.presence.leetcodeProblem = activeProblem?.leetcodeProblem ?? null;
       entry.presence.status = activeProblem ? 'solving' : 'online';
       ready = true;
@@ -164,7 +179,11 @@ export function createPresenceHandler(
       };
       send(ws, snapshot);
 
-      await broadcastToFriends(userId, websocketMap[userId]!.presence, dependencies.getFriendList);
+      await broadcastToFriends(
+        userId,
+        websocketMap[userId]!.presence,
+        dependencies.getFriendList
+      );
     },
 
     async onMessage(event: MessageEvent) {
@@ -190,7 +209,9 @@ export function createPresenceHandler(
       const self = websocketMap[userId]!;
       const connection = self.connections.get(connectionId)!;
       connection.leetcodeProblem = problem;
-      const activeProblem = [...self.connections.values()].find((item) => item.leetcodeProblem);
+      const activeProblem = [...self.connections.values()].find(
+        (item) => item.leetcodeProblem
+      );
       self.presence.leetcodeProblem = activeProblem?.leetcodeProblem ?? null;
       self.presence.status = activeProblem ? 'solving' : 'online';
 
@@ -207,10 +228,16 @@ export function createPresenceHandler(
       const entry = websocketMap[userId]!;
       entry.connections.delete(connectionId);
       if (entry.connections.size > 0) {
-        const activeProblem = [...entry.connections.values()].find((item) => item.leetcodeProblem);
+        const activeProblem = [...entry.connections.values()].find(
+          (item) => item.leetcodeProblem
+        );
         entry.presence.leetcodeProblem = activeProblem?.leetcodeProblem ?? null;
         entry.presence.status = activeProblem ? 'solving' : 'online';
-        await broadcastToFriends(userId, { ...entry.presence }, dependencies.getFriendList);
+        await broadcastToFriends(
+          userId,
+          { ...entry.presence },
+          dependencies.getFriendList
+        );
         return;
       }
 

@@ -17,7 +17,7 @@ export const useAuth = create<AuthState>()((set) => ({
   session: null,
   loading: true,
   setSession: (newSession: Session | null) => {
-    set({ session: newSession, loading: false })
+    set({ session: newSession, loading: false });
   },
   signOut: async () => {
     // Run before invalidating auth so the backend request can use the session.
@@ -28,7 +28,6 @@ export const useAuth = create<AuthState>()((set) => ({
     useProfileForm.getState().setShowModal(false);
     useProfileForm.getState().clearForm();
     useProfile.getState().clearProfile();
-
   },
 }));
 

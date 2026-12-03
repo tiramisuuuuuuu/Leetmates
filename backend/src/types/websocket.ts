@@ -17,7 +17,10 @@ export interface FriendPresence {
 }
 
 export interface WebsocketElement {
-  connections: Map<number, { websocket: WSContext; leetcodeProblem: string | null }>;
+  connections: Map<
+    number,
+    { websocket: WSContext; leetcodeProblem: string | null }
+  >;
   presence: FriendPresence;
 }
 
