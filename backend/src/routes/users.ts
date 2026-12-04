@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { db } from '../db';
 import {
+  dismissedMatchesTable,
   friendRequestsTable,
   friendsTable,
   pushLogsTable,
@@ -176,6 +177,14 @@ userRoutes.delete('/account', async (c) => {
   }
 
   await db.transaction(async (tx) => {
+    await tx
+      .delete(dismissedMatchesTable)
+      .where(
+        or(
+          eq(dismissedMatchesTable.userId, id),
+          eq(dismissedMatchesTable.dismissedUserId, id)
+        )
+      );
     await tx
       .delete(pushLogsTable)
       .where(

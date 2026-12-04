@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CiInboxIn } from "react-icons/ci";
 import { IoIosAdd, IoIosArrowBack } from "react-icons/io";
-import { IoMoonOutline } from "react-icons/io5";
+import { IoClose, IoMoonOutline } from "react-icons/io5";
 import { MdOutlineNotificationsActive, MdPersonAdd } from "react-icons/md";
 import { TbDotsVertical } from "react-icons/tb";
 import { HiSparkles } from "react-icons/hi2";
@@ -291,10 +291,12 @@ function MatchRow({
   match,
   assetPrefix,
   onSendRequest,
+  onDismiss,
 }: {
   match: SuggestedMatch;
   assetPrefix: string;
   onSendRequest: (uid: string) => Promise<void>;
+  onDismiss: (uid: string) => Promise<void>;
 }) {
   const [sending, setSending] = useState(false);
   const { data: signedUrl } = useQuery({
@@ -311,6 +313,15 @@ function MatchRow({
     setSending(true);
     try {
       await onSendRequest(match.id);
+    } finally {
+      setSending(false);
+    }
+  }
+
+  async function handleDismiss() {
+    setSending(true);
+    try {
+      await onDismiss(match.id);
     } finally {
       setSending(false);
     }
@@ -346,6 +357,15 @@ function MatchRow({
         className="shrink-0 p-1 rounded-full text-clay hover:bg-clay/10 cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-default"
       >
         <MdPersonAdd size={16} />
+      </button>
+      <button
+        onClick={handleDismiss}
+        disabled={sending}
+        aria-label={`Dismiss suggestion ${match.username}`}
+        title="Not interested"
+        className="shrink-0 p-1 rounded-full text-ink-muted hover:text-ink hover:bg-ink/10 cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-default"
+      >
+        <IoClose size={16} />
       </button>
     </div>
   );
@@ -487,6 +507,23 @@ export default function FriendsList({
     } catch (error) {
       console.error("Failed to send friend request:", error);
       showToast("error", "Error sending request");
+    }
+  }
+
+  async function dismissMatch(uid: string) {
+    try {
+      const response = await apiFetch("/friends/dismiss-match", {
+        method: "POST",
+        body: JSON.stringify({ matchUid: uid }),
+      });
+      if (!response.ok) throw new Error(await response.text());
+      queryClient.setQueriesData<SuggestedMatch[]>(
+        { queryKey: ["friend_matches"] },
+        (matches) => matches?.filter((match) => match.id !== uid),
+      );
+    } catch (error) {
+      console.error("Failed to dismiss match:", error);
+      showToast("error", "Could not dismiss suggestion");
     }
   }
 
@@ -660,6 +697,7 @@ export default function FriendsList({
                   match={match}
                   assetPrefix={assetPrefix}
                   onSendRequest={sendFriendRequest}
+                  onDismiss={dismissMatch}
                 />
               ))
             ) : (

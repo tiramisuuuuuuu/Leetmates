@@ -110,3 +110,25 @@ export const userReportsTable = pgTable(
     index('userReports_reportedUserId_idx').on(table.reportedUserId),
   ]
 );
+
+export const dismissedMatchesTable = pgTable(
+  'dismissedMatches',
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    userId: uuid()
+      .notNull()
+      .references(() => usersTable.id),
+    dismissedUserId: uuid()
+      .notNull()
+      .references(() => usersTable.id),
+    dismissedAt: timestamp('dismissed_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    unique('dismissedMatches_user_dismissed_unique').on(
+      table.userId,
+      table.dismissedUserId
+    ),
+  ]
+);

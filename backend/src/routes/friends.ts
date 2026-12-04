@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { db } from '../db';
 import {
+  dismissedMatchesTable,
   friendRequestsTable,
   friendsTable,
   pushLogsTable,
@@ -8,7 +9,18 @@ import {
   userReportsTable,
   usersTable,
 } from '../db/schema';
-import { and, desc, eq, exists, gt, ne, notExists, or, sql } from 'drizzle-orm';
+import {
+  and,
+  desc,
+  eq,
+  exists,
+  gt,
+  ne,
+  notExists,
+  notInArray,
+  or,
+  sql,
+} from 'drizzle-orm';
 import { AppVariables } from '../types/variables';
 import {
   notifyFriendshipRemoved,
@@ -19,6 +31,7 @@ import webpush, { type PushSubscription } from 'web-push';
 
 const friendRoutes = new Hono<{ Variables: AppVariables }>();
 const FRIEND_REQUEST_COOLDOWN_MS = 24 * 60 * 60 * 1000;
+const DISMISSED_MATCH_HOLD_MONTHS = 2;
 
 async function notifyFriendRequest(
   sender: { id: string; username: string },
@@ -377,7 +390,8 @@ async function getRequestorInfo(uid: string) {
 async function getCandidateInfo(
   uid: string,
   countryCode: string | null,
-  currentStatus: string | null
+  currentStatus: string | null,
+  excludedIds: string[]
 ) {
   const matchConditions = [];
   if (countryCode)
@@ -409,6 +423,9 @@ async function getCandidateInfo(
         eq(usersTable.matchingPreference, 'everyone'), // only include users who are open to matching with everyone
         eq(usersTable.activitySharing, true), // only include users who share their activity
         or(...matchConditions), // match any profile fields the requester has provided
+        excludedIds.length > 0
+          ? notInArray(usersTable.id, excludedIds) // exclude recently dismissed matches
+          : undefined,
         notExists(
           // exclude existing friends
           db
@@ -456,6 +473,57 @@ async function getCandidateInfo(
     .limit(5);
 }
 
+friendRoutes.post('/dismiss-match', async (c) => {
+  const uid = c.get('uid');
+  const { matchUid } = await c.req.json<{ matchUid: string }>();
+
+  if (!matchUid || matchUid === uid) {
+    return c.text('Invalid match', 400);
+  }
+
+  const [matchedUser] = await db
+    .select({ id: usersTable.id })
+    .from(usersTable)
+    .where(eq(usersTable.id, matchUid))
+    .limit(1);
+
+  if (!matchedUser) {
+    return c.text('User not found', 404);
+  }
+
+  // Re-dismissing someone restarts their hold period
+  await db
+    .insert(dismissedMatchesTable)
+    .values({ userId: uid, dismissedUserId: matchUid })
+    .onConflictDoUpdate({
+      target: [
+        dismissedMatchesTable.userId,
+        dismissedMatchesTable.dismissedUserId,
+      ],
+      set: { dismissedAt: sql`now()` },
+    });
+
+  return c.json({ message: 'Match dismissed' }, 200);
+});
+
+// Users the requester dismissed within the hold period
+async function getDismissedMatchIds(uid: string) {
+  const cutoff = new Date();
+  cutoff.setMonth(cutoff.getMonth() - DISMISSED_MATCH_HOLD_MONTHS);
+
+  const dismissed = await db
+    .select({ id: dismissedMatchesTable.dismissedUserId })
+    .from(dismissedMatchesTable)
+    .where(
+      and(
+        eq(dismissedMatchesTable.userId, uid),
+        gt(dismissedMatchesTable.dismissedAt, cutoff)
+      )
+    );
+
+  return dismissed.map(({ id }) => id);
+}
+
 friendRoutes.get('/matches', async (c) => {
   const uid = c.get('uid');
   const requester = await getRequestorInfo(uid);
@@ -468,10 +536,12 @@ friendRoutes.get('/matches', async (c) => {
   )
     return c.json([], 200);
 
+  const dismissedIds = await getDismissedMatchIds(uid);
   const candidates = await getCandidateInfo(
     uid,
     requester.countryCode,
-    requester.currentStatus
+    requester.currentStatus,
+    dismissedIds
   );
 
   return c.json(

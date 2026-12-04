@@ -29,6 +29,13 @@
       "when": 1796346272550,
       "tag": "0003_lonely_santa_claus",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796358266094,
+      "tag": "0004_omniscient_gideon",
+      "breakpoints": true
     }
   ]
 }
