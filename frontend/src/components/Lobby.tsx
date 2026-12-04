@@ -145,14 +145,6 @@ export default function Lobby() {
 
         {isLoggedIn && <FriendsCanvas />}
 
-        {!authLoading && !isLoggedIn && (
-          <div className="absolute inset-0 z-50 bg-black/20 p-4">
-            <div className="absolute inset-5">
-              <Auth />
-            </div>
-          </div>
-        )}
-
         {isLoggedIn && (
           <div className="absolute bottom-1 left-1.5">
             <Profile />
@@ -199,6 +191,14 @@ export default function Lobby() {
             <IoSettingsOutline size={14} className="text-clay-dark" />
           </button>
         </div>
+
+        {!authLoading && !isLoggedIn && (
+          <div className="absolute inset-0 bg-black/20 p-4">
+            <div className="absolute inset-5">
+              <Auth />
+            </div>
+          </div>
+        )}
 
         {modalOpen === "friends" && (
           <FriendsList closeModal={() => setModalOpen(null)} />
