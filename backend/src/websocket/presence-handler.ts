@@ -126,6 +126,10 @@ export async function updateActivitySharing(
   const entry = websocketMap[userId];
   if (!entry) return;
 
+  sendToUser(
+    userId,
+    JSON.stringify({ type: 'activity-sharing:update', activitySharing })
+  );
   entry.activitySharing = activitySharing;
   if (activitySharing) {
     const activeProblem = [...entry.connections.values()].find(
@@ -182,7 +186,9 @@ export function createPresenceHandler(
           uid: user.id,
           username: user.username,
           profilePath: user.profilePath,
-          status: user.activitySharing ? ('online' as const) : ('offline' as const),
+          status: user.activitySharing
+            ? ('online' as const)
+            : ('offline' as const),
           leetcodeProblem: null,
           lastSeen: user.lastSeen?.toISOString() ?? null,
         },
@@ -214,6 +220,7 @@ export function createPresenceHandler(
         type: 'presence:snapshot',
         self: websocketMap[userId]!.presence,
         friends: friends.map(presenceOf),
+        activitySharing: websocketMap[userId]!.activitySharing,
       };
       send(ws, snapshot);
 
@@ -235,18 +242,13 @@ export function createPresenceHandler(
       }
 
       const message = parseClientMessage(rawMessage);
-      if (!message || message.type !== 'leetcode:status') return;
-
-      const problem = message.leetcodeProblem;
-      if (!ready || !hasConnection()) {
-        leetcodeProblem = problem;
-        return;
-      }
+      if (!message || !ready || !hasConnection()) return;
 
       const self = websocketMap[userId]!;
       const user = await dependencies.getUserInfo(userId);
       if (!user?.activitySharing) {
-        const wasSharing = self.activitySharing || self.presence.status !== 'offline';
+        const wasVisible =
+          self.activitySharing || self.presence.status !== 'offline';
         self.activitySharing = false;
         leetcodeProblem = null;
         for (const connection of self.connections.values()) {
@@ -254,7 +256,14 @@ export function createPresenceHandler(
         }
         self.presence.status = 'offline';
         self.presence.leetcodeProblem = null;
-        if (wasSharing) {
+        if (wasVisible) {
+          sendToUser(
+            userId,
+            JSON.stringify({
+              type: 'activity-sharing:update',
+              activitySharing: false,
+            })
+          );
           await broadcastToFriends(
             userId,
             { ...self.presence },
@@ -263,7 +272,19 @@ export function createPresenceHandler(
         }
         return;
       }
-      self.activitySharing = true;
+      if (!self.activitySharing) {
+        self.activitySharing = true;
+        sendToUser(
+          userId,
+          JSON.stringify({
+            type: 'activity-sharing:update',
+            activitySharing: true,
+          })
+        );
+      }
+      if (message.type === 'ping') return;
+
+      const problem = message.leetcodeProblem;
       const connection = self.connections.get(connectionId)!;
       if (connection.leetcodeProblem === problem) return;
       leetcodeProblem = problem;

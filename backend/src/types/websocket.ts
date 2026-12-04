@@ -29,6 +29,12 @@ export interface PresenceSnapshot {
   type: 'presence:snapshot';
   self: FriendPresence;
   friends: FriendPresence[];
+  activitySharing: boolean;
+}
+
+export interface ActivitySharingUpdate {
+  type: 'activity-sharing:update';
+  activitySharing: boolean;
 }
 
 export interface PresenceUpdate {
@@ -62,6 +68,7 @@ export interface ErrorMessage {
 
 export type ServerMessage =
   | PresenceSnapshot
+  | ActivitySharingUpdate
   | PresenceUpdate
   | FriendRequestNotification
   | FriendshipAdded

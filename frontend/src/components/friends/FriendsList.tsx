@@ -579,7 +579,8 @@ export default function FriendsList({
             </p>
             <p className="mt-1 max-w-56 text-[11px] leading-relaxed text-ink-muted">
               Add a friend to study together.
-              {profile?.matchingPreference === "everyone" && activitySharing &&
+              {profile?.matchingPreference === "everyone" &&
+                activitySharing &&
                 " Or hang out here and we’ll match you with a new Leetmate."}
             </p>
             <button
@@ -635,23 +636,18 @@ export default function FriendsList({
                 ))}
               </div>
             )}
-
           </div>
         )}
         {connected && matchesEnabled && canMatch && (
-          <div
-            ref={matchesSectionRef}
-            className="flex flex-col px-3 pb-2"
-          >
+          <div ref={matchesSectionRef} className="flex flex-col px-3 pb-2">
             <MenuHeading
               label="Suggested Matches"
               count={matchesQuery.data?.length ?? 0}
             />
             {!activitySharing ? (
               <p className="my-2 rounded-lg border border-clay/20 bg-cream-muted/70 px-3 py-2 text-[10px] leading-relaxed text-ink-muted">
-                Suggested matches are unavailable while activity sharing is
-                off. Turn it on in Settings to participate and receive
-                suggestions.
+                Suggested matches are unavailable while activity sharing is off.
+                Turn it on in Settings to participate and receive suggestions.
               </p>
             ) : matchesQuery.isFetching ? (
               <p className="py-2 px-1 text-ink/50">Finding matches…</p>

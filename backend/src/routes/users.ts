@@ -95,7 +95,9 @@ userRoutes.delete('/account', async (c) => {
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
   if (!supabaseUrl || !serviceRoleKey) {
-    console.error('Account deletion requires SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY');
+    console.error(
+      'Account deletion requires SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY'
+    );
     return c.json({ error: 'Account deletion is not configured' }, 500);
   }
 
@@ -115,7 +117,10 @@ userRoutes.delete('/account', async (c) => {
     }
   );
   if (!listResponse.ok) {
-    console.error('Failed to list account profile images:', await listResponse.text());
+    console.error(
+      'Failed to list account profile images:',
+      await listResponse.text()
+    );
     return c.json({ error: 'Could not remove account images' }, 502);
   }
   const imageObjects = (await listResponse.json()) as { name: string }[];
@@ -130,7 +135,10 @@ userRoutes.delete('/account', async (c) => {
       }
     );
     if (!removeResponse.ok) {
-      console.error('Failed to remove account profile images:', await removeResponse.text());
+      console.error(
+        'Failed to remove account profile images:',
+        await removeResponse.text()
+      );
       return c.json({ error: 'Could not remove account images' }, 502);
     }
   }
@@ -140,7 +148,10 @@ userRoutes.delete('/account', async (c) => {
     headers: adminHeaders,
   });
   if (!authResponse.ok) {
-    console.error('Failed to delete Supabase Auth user:', await authResponse.text());
+    console.error(
+      'Failed to delete Supabase Auth user:',
+      await authResponse.text()
+    );
     return c.json({ error: 'Could not delete Supabase account' }, 502);
   }
 
@@ -148,10 +159,7 @@ userRoutes.delete('/account', async (c) => {
     await tx
       .delete(pushLogsTable)
       .where(
-        or(
-          eq(pushLogsTable.senderId, id),
-          eq(pushLogsTable.recipientId, id)
-        )
+        or(eq(pushLogsTable.senderId, id), eq(pushLogsTable.recipientId, id))
       );
     await tx
       .delete(userReportsTable)
@@ -174,9 +182,7 @@ userRoutes.delete('/account', async (c) => {
       );
     await tx
       .delete(friendsTable)
-      .where(
-        or(eq(friendsTable.user1Id, id), eq(friendsTable.user2Id, id))
-      );
+      .where(or(eq(friendsTable.user1Id, id), eq(friendsTable.user2Id, id)));
     await tx.delete(usersTable).where(eq(usersTable.id, id));
   });
 

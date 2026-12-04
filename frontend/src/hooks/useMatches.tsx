@@ -9,9 +9,7 @@ export function useMatches(enabled: boolean) {
   const matchingPreference = useProfile(
     (state) => state.profile?.matchingPreference,
   );
-  const activitySharing = useProfile(
-    (state) => state.profile?.activitySharing,
-  );
+  const activitySharing = useProfile((state) => state.profile?.activitySharing);
 
   return useQuery({
     queryKey: [

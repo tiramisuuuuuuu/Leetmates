@@ -1,3 +1,4 @@
+/// <reference types="chrome" />
 import { create } from "zustand";
 import type { Profile } from "../types/profile";
 import { createJSONStorage, persist } from "zustand/middleware";
@@ -29,10 +30,42 @@ export const useProfile = create<ProfileState>()(
     }),
     {
       name: PROFILE_STORAGE_KEY,
+      version: 1,
       storage: createJSONStorage(() => chromeStorageAdapter),
+      // Activity sharing is account-wide and comes from the backend. Keep it
+      // in the in-memory profile only; persisting it here causes device drift.
+      partialize: (state) => ({
+        profile: state.profile
+          ? ({
+              ...state.profile,
+              activitySharing: undefined,
+            } as unknown as Profile)
+          : null,
+      }),
+      migrate: (persistedState) => {
+        const persistedProfile = (
+          persistedState as { profile?: Profile | null } | null
+        )?.profile;
+        if (!persistedProfile) return { profile: null } as ProfileState;
+        const profile = { ...persistedProfile } as Partial<Profile>;
+        delete profile.activitySharing;
+        return { profile: profile as unknown as Profile } as ProfileState;
+      },
     },
   ),
 );
+
+export function notifyActivitySharingChanged(activitySharing: boolean) {
+  if (!hasChromeStorage()) return;
+  void chrome.runtime
+    .sendMessage({
+      type: "ACTIVITY_SHARING_SET",
+      activitySharing,
+    })
+    .catch((error) =>
+      console.error("Could not sync activity sharing with background:", error),
+    );
+}
 
 export function initProfileSync() {
   if (!hasChromeStorage()) return () => {};
@@ -67,8 +100,13 @@ export function initProfileSync() {
       if (!parsed.success) return;
 
       const current = useProfile.getState().profile;
-      if (JSON.stringify(current) !== JSON.stringify(parsed.data)) {
-        useProfile.getState().setProfile(parsed.data);
+      const syncedProfile = {
+        ...parsed.data,
+        activitySharing:
+          current?.activitySharing ?? parsed.data.activitySharing,
+      };
+      if (JSON.stringify(current) !== JSON.stringify(syncedProfile)) {
+        useProfile.getState().setProfile(syncedProfile);
       }
     } catch (error) {
       console.error("Could not sync profile from extension storage:", error);
@@ -76,5 +114,28 @@ export function initProfileSync() {
   };
 
   chrome.storage.onChanged.addListener(onChanged);
-  return () => chrome.storage.onChanged.removeListener(onChanged);
+  const onRuntimeMessage = (message: {
+    type?: string;
+    activitySharing?: boolean;
+  }) => {
+    if (
+      message.type !== "ACTIVITY_SHARING_SYNC" ||
+      typeof message.activitySharing !== "boolean"
+    ) {
+      return;
+    }
+
+    const current = useProfile.getState().profile;
+    if (current && current.activitySharing !== message.activitySharing) {
+      useProfile.getState().setProfile({
+        ...current,
+        activitySharing: message.activitySharing,
+      });
+    }
+  };
+  chrome.runtime.onMessage.addListener(onRuntimeMessage);
+  return () => {
+    chrome.storage.onChanged.removeListener(onChanged);
+    chrome.runtime.onMessage.removeListener(onRuntimeMessage);
+  };
 }

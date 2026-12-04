@@ -1,7 +1,10 @@
 import { useState } from "react";
 import { apiFetch } from "../../api/apiHelper";
 import { fetchProfileSchema } from "../../types/profile";
-import { useProfile } from "../../store/profileStore";
+import {
+  notifyActivitySharingChanged,
+  useProfile,
+} from "../../store/profileStore";
 import { useToast } from "../../store/toastStore";
 
 export default function ActivitySharing() {
@@ -23,14 +26,19 @@ export default function ActivitySharing() {
         throw new Error("Could not update activity sharing");
       }
       useProfile.getState().setProfile(parsed.data);
+      notifyActivitySharingChanged(activitySharing);
       showToast(
         "success",
-        activitySharing ? "Activity sharing enabled" : "Activity sharing disabled",
+        activitySharing
+          ? "Activity sharing enabled"
+          : "Activity sharing disabled",
       );
     } catch (error) {
       showToast(
         "error",
-        error instanceof Error ? error.message : "Could not update activity sharing",
+        error instanceof Error
+          ? error.message
+          : "Could not update activity sharing",
       );
     } finally {
       setSaving(false);
@@ -44,7 +52,9 @@ export default function ActivitySharing() {
           <div>
             <p className="text-xs font-semibold text-ink">Share my activity</p>
             <p className="mt-0.5 text-[10px] text-ink-muted">
-              {enabled ? "Friends can see when you are online or solving." : "Your friends see you as offline."}
+              {enabled
+                ? "Friends can see when you are online or solving."
+                : "Your friends see you as offline."}
             </p>
           </div>
           <button

@@ -8,17 +8,7 @@ import {
   userReportsTable,
   usersTable,
 } from '../db/schema';
-import {
-  and,
-  desc,
-  eq,
-  exists,
-  gt,
-  ne,
-  notExists,
-  or,
-  sql,
-} from 'drizzle-orm';
+import { and, desc, eq, exists, gt, ne, notExists, or, sql } from 'drizzle-orm';
 import { AppVariables } from '../types/variables';
 import {
   notifyFriendshipRemoved,
@@ -390,8 +380,10 @@ async function getCandidateInfo(
   currentStatus: string | null
 ) {
   const matchConditions = [];
-  if (countryCode) matchConditions.push(eq(usersTable.countryCode, countryCode));
-  if (currentStatus) matchConditions.push(eq(usersTable.currentStatus, currentStatus));
+  if (countryCode)
+    matchConditions.push(eq(usersTable.countryCode, countryCode));
+  if (currentStatus)
+    matchConditions.push(eq(usersTable.currentStatus, currentStatus));
 
   if (matchConditions.length === 0) return [];
 

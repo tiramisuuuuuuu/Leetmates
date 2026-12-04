@@ -37,11 +37,7 @@ const inputClass =
   "placeholder:text-ink-muted outline-none focus:border-ink/50 " +
   "disabled:bg-ink/[0.04] disabled:text-ink-muted";
 
-export function AccountDetailsForm({
-  editing,
-}: {
-  editing?: boolean;
-}) {
+export function AccountDetailsForm({ editing }: { editing?: boolean }) {
   const session = useAuth((state) => state.session);
   const displayName = useProfileForm((state) => state.displayName);
   const setDisplayName = useProfileForm((state) => state.setDisplayName);
@@ -67,7 +63,6 @@ export function AccountDetailsForm({
           className={inputClass}
         />
       </Field>
-
     </div>
   );
 }
