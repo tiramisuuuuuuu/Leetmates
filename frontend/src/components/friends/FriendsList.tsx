@@ -694,10 +694,21 @@ export default function FriendsList({
                 Suggested matches are based on your country and current status.
                 Add at least one on your Profile to get suggestions.
               </p>
-            ) : matchesQuery.isFetching ? (
-              <p className="py-2 px-1 text-ink/50">Finding matches…</p>
-            ) : matchesQuery.isError ? (
-              <p className="py-2 px-1 text-red-600">Could not load matches.</p>
+            ) : matchesQuery.isLoading ? (
+              <div
+                aria-live="polite"
+                className="my-2 flex items-center gap-2 rounded-lg border border-ink/10 bg-cream-accent px-3 py-3"
+              >
+                <span className="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-clay/20 border-t-clay" />
+                <div>
+                  <p className="text-[11px] font-semibold text-ink">
+                    Finding study buddies
+                  </p>
+                  <p className="mt-0.5 text-[10px] text-ink-muted">
+                    Looking for Leetmates who match your profile.
+                  </p>
+                </div>
+              </div>
             ) : matchesQuery.data?.length ? (
               matchesQuery.data.map((match) => (
                 <MatchRow
