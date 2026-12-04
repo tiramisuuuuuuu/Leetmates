@@ -394,7 +394,7 @@ export default function FriendsCanvas() {
           </button>
           {matchesHint && (
             <span
-              className={`rounded-full bg-cream/90 px-2 py-0.5 text-[10px] shadow-sm ${matches.isError ? "text-red-600" : "text-ink-muted"}`}
+              className={`block max-w-52 whitespace-normal break-words rounded-lg border border-ink/10 bg-cream-accent px-2 py-1 text-[10px] leading-relaxed shadow-sm ${matches.isError ? "text-red-600" : "text-ink-muted"}`}
             >
               {matchesHint}
             </span>

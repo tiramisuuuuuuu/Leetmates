@@ -532,16 +532,16 @@ export default function FriendsList({
 
   return (
     <div className="absolute top-0 left-0 flex h-full w-full flex-col overflow-hidden bg-cream/80 text-start text-xs backdrop-blur-md">
-      <div className="relative flex flex-row items-center justify-between px-3 py-2 mr-1.5">
+      <div className="relative mr-1.5 flex flex-row items-center justify-between px-3 py-2">
         <button
           onClick={closeModal}
-          className="flex cursor-pointer flex-row items-center gap-1 rounded-full text-xs font-semibold text-ink-muted transition-colors hover:text-ink"
+          className="flex shrink-0 cursor-pointer flex-row items-center gap-1 rounded-full text-xs font-semibold text-ink-muted transition-colors hover:text-ink"
         >
           <IoIosArrowBack size={14} />
           Lobby
         </button>
 
-        <div className="flex flex-row gap-1">
+        <div className="flex shrink-0 flex-row items-center gap-1">
           {canMatch && (
             <button
               aria-pressed={matchesEnabled}
@@ -552,9 +552,13 @@ export default function FriendsList({
                   void matchesQuery.refetch();
                 }
               }}
-              className={`rounded-full border px-2 h-6 text-[10px] font-semibold cursor-pointer transition-colors ${matchesEnabled ? "bg-clay text-cream border-clay" : "bg-cream text-clay border-clay hover:bg-clay hover:text-cream"}`}
+              className={`flex h-6 shrink-0 items-center gap-1 rounded-full border px-2 text-[10px] font-semibold cursor-pointer transition-colors [@container(max-width:480px)]:px-1.5 [@container(max-width:480px)]:text-[9px] ${matchesEnabled ? "bg-clay text-cream border-clay" : "bg-cream text-clay border-clay hover:bg-clay hover:text-cream"}`}
             >
-              Suggest Matches: {matchesEnabled ? "On" : "Off"}
+              <HiSparkles size={10} />
+              <span className="[@container(max-width:480px)]:hidden">
+                Suggest Matches:
+              </span>
+              {matchesEnabled ? "On" : "Off"}
             </button>
           )}
           {incomingRequests.length > 0 && (
