@@ -9,6 +9,7 @@ import { signUpNewUser } from "../../api/supabase";
 import { apiFetch } from "../../api/apiHelper";
 import { useProfileForm } from "../../store/profileFormStore";
 import { useAssetPrefix } from "../../store/assetPrefixStore";
+import { notifyActivitySharingChanged } from "../../store/profileStore";
 import { LEGAL_DOCUMENT_VERSION } from "../../legal";
 
 export default function Register({
@@ -63,6 +64,11 @@ export default function Register({
       //   eslint-disable-next-line @typescript-eslint/no-throw-literal
       if (!response.ok)
         throw new Error("Could not create your account profile");
+
+      // New accounts default to activity sharing enabled. Start background
+      // tracking now that the backend user row exists, rather than waiting for
+      // the profile fetch that may have run before account creation finished.
+      notifyActivitySharingChanged(true);
 
       // The background worker may have attempted presence before this row
       // existed and stopped reconnecting after the server's 4004 close.

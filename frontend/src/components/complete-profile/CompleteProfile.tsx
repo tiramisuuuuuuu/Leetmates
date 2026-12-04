@@ -7,7 +7,10 @@ import { uploadFile } from "../../api/supabase";
 import { apiFetch } from "../../api/apiHelper";
 import { useToast } from "../../store/toastStore";
 import { fetchProfileSchema } from "../../types/profile";
-import { useProfile } from "../../store/profileStore";
+import {
+  notifyActivitySharingChanged,
+  useProfile,
+} from "../../store/profileStore";
 
 export default function CompleteProfile() {
   const [step, setStep] = useState(1);
@@ -44,6 +47,7 @@ export default function CompleteProfile() {
       }
 
       useProfile.getState().setProfile(parsed.data);
+      notifyActivitySharingChanged(parsed.data.activitySharing !== false);
 
       showToast("success", "Profile updated");
     } catch (error: any) {
