@@ -146,8 +146,10 @@ export default function Lobby() {
         {isLoggedIn && <FriendsCanvas />}
 
         {!authLoading && !isLoggedIn && (
-          <div className="absolute inset-5">
-            <Auth />
+          <div className="absolute inset-0 z-50 bg-black/20 p-4">
+            <div className="absolute inset-5">
+              <Auth />
+            </div>
           </div>
         )}
 
