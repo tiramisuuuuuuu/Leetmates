@@ -11,20 +11,37 @@ interface AuthState {
   loading: boolean;
   setSession: (session: Session | null) => void;
   signOut: () => Promise<void>;
+  clearLocalSession: () => Promise<void>;
 }
 
 export const useAuth = create<AuthState>()((set) => ({
   session: null,
   loading: true,
-  setSession: (newSession: Session | null) =>
-    set({ session: newSession, loading: false }),
+  setSession: (newSession: Session | null) => {
+    if (!newSession) {
+      // clear ui states
+      useProfileForm.getState().setShowModal(false);
+      useProfileForm.getState().clearForm();
+      useProfile.getState().clearProfile();
+    }
+    set({ session: newSession, loading: false });
+  },
   signOut: async () => {
-    await syncLoginWithNotifications(false); // before auth is invalidated
+    // Run before invalidating auth so the backend request can use the session.
+    await syncLoginWithNotifications(false);
     await supabase.auth.signOut();
+    useAuth.getState().setSession(null);
+    // clear ui states
     useProfileForm.getState().setShowModal(false);
     useProfileForm.getState().clearForm();
     useProfile.getState().clearProfile();
-    set({ session: null });
+  },
+  clearLocalSession: async () => {
+    await supabase.auth.signOut({ scope: "local" });
+    useAuth.getState().setSession(null);
+    useProfileForm.getState().setShowModal(false);
+    useProfileForm.getState().clearForm();
+    useProfile.getState().clearProfile();
   },
 }));
 
@@ -38,8 +55,6 @@ export function initAuth() {
     useAuth.getState().setSession(newSession);
   });
 
-  // handles edge case: monitors if the chrome storage deletes the auth tokens,
-  // such as when user logs out in another instance of the ext. in another tab
   const onStorageChanged = (
     changes: { [key: string]: chrome.storage.StorageChange },
     areaName: string,

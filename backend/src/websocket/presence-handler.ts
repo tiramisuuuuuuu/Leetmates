@@ -1,5 +1,5 @@
 import type { WSContext } from 'hono/ws';
-import { websocketMap } from './map';
+import { sendToUser, websocketMap } from './map';
 import {
   ClientMessage,
   FriendPresence,
@@ -74,8 +74,7 @@ async function broadcastToFriends(
   const update: PresenceUpdate = { type: 'presence:update', friend: presence };
 
   friends.forEach((friend) => {
-    const entry = websocketMap[friend.id];
-    if (entry) send(entry.websocket, update);
+    sendToUser(friend.id, JSON.stringify(update));
   });
 }
 
@@ -87,21 +86,67 @@ export async function notifyNewFriendship(uidA: UserId, uidB: UserId) {
   ]);
   if (!userA || !userB) return;
 
-  const entryA = websocketMap[uidA];
-  const entryB = websocketMap[uidB];
+  if (websocketMap[uidA]) {
+    sendToUser(
+      uidA,
+      JSON.stringify({
+        type: 'friendship:added',
+        friend: presenceOf(userB),
+        notificationsEnabled: userB.notificationsEnabled,
+      })
+    );
+  }
+  if (websocketMap[uidB]) {
+    sendToUser(
+      uidB,
+      JSON.stringify({
+        type: 'friendship:added',
+        friend: presenceOf(userA),
+        notificationsEnabled: userA.notificationsEnabled,
+      })
+    );
+  }
+}
 
-  if (entryA) {
-    send(entryA.websocket, {
-      type: 'presence:update',
-      friend: presenceOf(userB),
-    });
+export async function notifyFriendshipRemoved(uidA: UserId, uidB: UserId) {
+  sendToUser(
+    uidA,
+    JSON.stringify({ type: 'friendship:removed', friendId: uidB })
+  );
+  sendToUser(
+    uidB,
+    JSON.stringify({ type: 'friendship:removed', friendId: uidA })
+  );
+}
+
+export async function updateActivitySharing(
+  userId: UserId,
+  activitySharing: boolean
+) {
+  const entry = websocketMap[userId];
+  if (!entry) return;
+
+  sendToUser(
+    userId,
+    JSON.stringify({ type: 'activity-sharing:update', activitySharing })
+  );
+  entry.activitySharing = activitySharing;
+  if (activitySharing) {
+    const activeProblem = [...entry.connections.values()].find(
+      (connection) => connection.leetcodeProblem
+    );
+    entry.presence.leetcodeProblem = activeProblem?.leetcodeProblem ?? null;
+    entry.presence.status = activeProblem ? 'solving' : 'online';
+  } else {
+    for (const connection of entry.connections.values()) {
+      connection.leetcodeProblem = null;
+    }
+    entry.presence.status = 'offline';
+    entry.presence.leetcodeProblem = null;
+    // Keep the last saved timestamp. Disabling sharing does not update it.
   }
-  if (entryB) {
-    send(entryB.websocket, {
-      type: 'presence:update',
-      friend: presenceOf(userA),
-    });
-  }
+
+  await broadcastToFriends(userId, { ...entry.presence }, getFriendList);
 }
 
 export function createPresenceHandler(
@@ -117,7 +162,8 @@ export function createPresenceHandler(
   let leetcodeProblem: string | null = null;
   let ready = false;
 
-  const isCurrent = () => websocketMap[userId]?.connectionId === connectionId;
+  const hasConnection = () =>
+    websocketMap[userId]?.connections.has(connectionId) ?? false;
 
   return {
     async onOpen(_event: Event, ws: WSContext) {
@@ -132,42 +178,49 @@ export function createPresenceHandler(
         return;
       }
 
-      // Only one live connection per user; replace any older one.
-      const previous = websocketMap[userId];
-      // A newer handshake may have finished while this one was loading user data.
-      if (previous && previous.connectionId > connectionId) {
-        ws.close(4000, 'Replaced by newer connection');
-        return;
-      }
-      if (previous) {
-        try {
-          previous.websocket.close(4000, 'Replaced by new connection');
-        } catch (error) {
-          console.error('Failed to close replaced websocket:', error);
-        }
-      }
-
-      websocketMap[userId] = {
-        connectionId,
-        websocket: ws,
+      const existing = websocketMap[userId];
+      const entry = existing ?? {
+        connections: new Map(),
+        activitySharing: user.activitySharing,
         presence: {
           uid: user.id,
           username: user.username,
           profilePath: user.profilePath,
-          status: leetcodeProblem ? 'solving' : 'online',
-          leetcodeProblem,
+          status: user.activitySharing
+            ? ('online' as const)
+            : ('offline' as const),
+          leetcodeProblem: null,
           lastSeen: user.lastSeen?.toISOString() ?? null,
         },
       };
+      entry.activitySharing = user.activitySharing;
+      entry.connections.set(connectionId, { websocket: ws, leetcodeProblem });
+      websocketMap[userId] = entry;
+      const activeProblem = [...entry.connections.values()].find(
+        (item) => item.leetcodeProblem
+      );
+      entry.presence.leetcodeProblem = activeProblem?.leetcodeProblem ?? null;
+      entry.presence.status = entry.activitySharing
+        ? activeProblem
+          ? 'solving'
+          : 'online'
+        : 'offline';
+      if (!entry.activitySharing) entry.presence.leetcodeProblem = null;
+      if (!entry.activitySharing) {
+        for (const connection of entry.connections.values()) {
+          connection.leetcodeProblem = null;
+        }
+      }
       ready = true;
 
       const friends = await dependencies.getFriendList(userId);
-      if (!isCurrent()) return;
+      if (!hasConnection()) return;
 
       const snapshot: PresenceSnapshot = {
         type: 'presence:snapshot',
         self: websocketMap[userId]!.presence,
         friends: friends.map(presenceOf),
+        activitySharing: websocketMap[userId]!.activitySharing,
       };
       send(ws, snapshot);
 
@@ -189,18 +242,58 @@ export function createPresenceHandler(
       }
 
       const message = parseClientMessage(rawMessage);
-      if (!message || message.type !== 'leetcode:status') return;
-
-      const problem = message.leetcodeProblem;
-
-      if (problem === leetcodeProblem) return;
-      leetcodeProblem = problem;
-
-      if (!ready || !isCurrent()) return;
+      if (!message || !ready || !hasConnection()) return;
 
       const self = websocketMap[userId]!;
-      self.presence.leetcodeProblem = problem;
-      self.presence.status = problem ? 'solving' : 'online';
+      const user = await dependencies.getUserInfo(userId);
+      if (!user?.activitySharing) {
+        const wasVisible =
+          self.activitySharing || self.presence.status !== 'offline';
+        self.activitySharing = false;
+        leetcodeProblem = null;
+        for (const connection of self.connections.values()) {
+          connection.leetcodeProblem = null;
+        }
+        self.presence.status = 'offline';
+        self.presence.leetcodeProblem = null;
+        if (wasVisible) {
+          sendToUser(
+            userId,
+            JSON.stringify({
+              type: 'activity-sharing:update',
+              activitySharing: false,
+            })
+          );
+          await broadcastToFriends(
+            userId,
+            { ...self.presence },
+            dependencies.getFriendList
+          );
+        }
+        return;
+      }
+      if (!self.activitySharing) {
+        self.activitySharing = true;
+        sendToUser(
+          userId,
+          JSON.stringify({
+            type: 'activity-sharing:update',
+            activitySharing: true,
+          })
+        );
+      }
+      if (message.type === 'ping') return;
+
+      const problem = message.leetcodeProblem;
+      const connection = self.connections.get(connectionId)!;
+      if (connection.leetcodeProblem === problem) return;
+      leetcodeProblem = problem;
+      connection.leetcodeProblem = problem;
+      const activeProblem = [...self.connections.values()].find(
+        (item) => item.leetcodeProblem
+      );
+      self.presence.leetcodeProblem = activeProblem?.leetcodeProblem ?? null;
+      self.presence.status = activeProblem ? 'solving' : 'online';
 
       await broadcastToFriends(
         userId,
@@ -210,15 +303,52 @@ export function createPresenceHandler(
     },
 
     async onClose() {
-      if (!isCurrent()) return; // an older, replaced connection
+      if (!hasConnection()) return;
 
       const entry = websocketMap[userId]!;
+      entry.connections.delete(connectionId);
+      const user = await dependencies.getUserInfo(userId);
+      entry.activitySharing = user?.activitySharing ?? false;
+      if (entry.connections.size > 0) {
+        if (!entry.activitySharing) {
+          const wasVisible = entry.presence.status !== 'offline';
+          for (const connection of entry.connections.values()) {
+            connection.leetcodeProblem = null;
+          }
+          entry.presence.status = 'offline';
+          entry.presence.leetcodeProblem = null;
+          if (wasVisible) {
+            await broadcastToFriends(
+              userId,
+              { ...entry.presence },
+              dependencies.getFriendList
+            );
+          }
+          return;
+        }
+        const activeProblem = [...entry.connections.values()].find(
+          (item) => item.leetcodeProblem
+        );
+        entry.presence.leetcodeProblem = activeProblem?.leetcodeProblem ?? null;
+        entry.presence.status = activeProblem ? 'solving' : 'online';
+        await broadcastToFriends(
+          userId,
+          { ...entry.presence },
+          dependencies.getFriendList
+        );
+        return;
+      }
+
       delete websocketMap[userId];
-      const lastSeen = new Date();
-      try {
-        await dependencies.saveLastSeen(userId, lastSeen);
-      } catch (error) {
-        console.error('Failed to save last seen:', error);
+      let lastSeen = entry.presence.lastSeen;
+      if (entry.activitySharing) {
+        const disconnectedAt = new Date();
+        lastSeen = disconnectedAt.toISOString();
+        try {
+          await dependencies.saveLastSeen(userId, disconnectedAt);
+        } catch (error) {
+          console.error('Failed to save last seen:', error);
+        }
       }
 
       await broadcastToFriends(
@@ -227,7 +357,7 @@ export function createPresenceHandler(
           ...entry.presence,
           status: 'offline',
           leetcodeProblem: null,
-          lastSeen: lastSeen.toISOString(),
+          lastSeen,
         },
         dependencies.getFriendList
       );

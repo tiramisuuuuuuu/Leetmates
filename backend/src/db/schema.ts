@@ -16,11 +16,12 @@ export const usersTable = pgTable(
   {
     id: uuid().primaryKey(),
     username: varchar({ length: 255 }).notNull(),
-    leetcodeId: varchar({ length: 255 }).notNull(),
     countryCode: varchar({ length: 2 }),
     currentStatus: text(),
     lastSeen: timestamp('last_seen', { withTimezone: true }),
     matchingPreference: text().default('everyone'),
+    activitySharing: boolean().notNull().default(true),
+    legalVersion: varchar({ length: 32 }),
     profilePath: text(),
     friendCode: text(),
 
@@ -84,6 +85,7 @@ export const pushLogsTable = pgTable('pushLogs', {
   recipientId: uuid()
     .notNull()
     .references(() => usersTable.id),
+  type: varchar({ length: 32 }).notNull().default('ping'),
   createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' })
     .defaultNow()
     .notNull(),
@@ -106,5 +108,27 @@ export const userReportsTable = pgTable(
   (table) => [
     index('userReports_reporterId_idx').on(table.reporterId),
     index('userReports_reportedUserId_idx').on(table.reportedUserId),
+  ]
+);
+
+export const dismissedMatchesTable = pgTable(
+  'dismissedMatches',
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    userId: uuid()
+      .notNull()
+      .references(() => usersTable.id),
+    dismissedUserId: uuid()
+      .notNull()
+      .references(() => usersTable.id),
+    dismissedAt: timestamp('dismissed_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    unique('dismissedMatches_user_dismissed_unique').on(
+      table.userId,
+      table.dismissedUserId
+    ),
   ]
 );

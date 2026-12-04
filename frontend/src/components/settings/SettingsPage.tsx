@@ -5,9 +5,21 @@ import {
   IoIosNotificationsOutline,
 } from "react-icons/io";
 import { TbSunMoon } from "react-icons/tb";
+import { IoEyeOutline } from "react-icons/io5";
 import Notifications from "./Notifications";
-import { IoDocumentTextOutline } from "react-icons/io5";
+import {
+  IoDocumentTextOutline,
+  IoMailOutline,
+  IoTrashOutline,
+} from "react-icons/io5";
 import { useAssetPrefix } from "../../store/assetPrefixStore";
+import ContactTeam from "./ContactTeam";
+import DeleteAccount from "./DeleteAccount";
+import ActivitySharing from "./ActivitySharing";
+import { useAuth } from "../../store/authStore";
+import { useToast } from "../../store/toastStore";
+import { apiFetch } from "../../api/apiHelper";
+import ConfirmationPopup from "../ui/ConfirmationPopup";
 
 function SettingButton({
   icon,
@@ -49,14 +61,44 @@ export default function SettingsPage({
   const [subpage, setSubpage] = useState<string | null>(null);
   const isMainPage = subpage === null;
   const assetPrefix = useAssetPrefix((state) => state.assetPrefix);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const clearLocalSession = useAuth((state) => state.clearLocalSession);
+  const showToast = useToast((state) => state.showToast);
+
+  async function deleteAccount() {
+    setDeleting(true);
+    try {
+      const response = await apiFetch("/users/account", { method: "DELETE" });
+      if (!response.ok) {
+        const body = await response.json().catch(() => null);
+        throw new Error(body?.error ?? "Could not delete account");
+      }
+      await clearLocalSession();
+      setConfirmDelete(false);
+      closeModal();
+      showToast("success", "Your account has been deleted");
+    } catch (error) {
+      showToast(
+        "error",
+        error instanceof Error ? error.message : "Could not delete account",
+      );
+    } finally {
+      setDeleting(false);
+    }
+  }
 
   return (
-    <div className="absolute top-0 left-0 w-full h-full bg-cream/90 flex flex-col text-xs text-start overflow-hidden">
+    <div className="absolute top-0 left-0 w-full h-full bg-cream/80 backdrop-blur-md flex flex-col text-xs text-start overflow-hidden">
       {/* menu board header */}
-      <div className="relative flex flex-row justify-between items-center py-2 px-3 h-[45px]">
+      <div className="relative flex flex-row justify-between items-center py-2 px-3 h-[45px] mr-1.5">
         <button
           onClick={() => {
-            isMainPage ? closeModal() : setSubpage(null);
+            if (isMainPage) {
+              closeModal();
+            } else {
+              setSubpage(null);
+            }
           }}
           className="flex flex-row items-center gap-1 text-ink-muted hover:text-ink text-xs font-semibold cursor-pointer rounded-full  transition-colors"
         >
@@ -93,11 +135,49 @@ export default function SettingsPage({
               onClick={toggleAppearance}
               hideArrow
             />
+            <SettingButton
+              icon={<IoMailOutline size={20} />}
+              header="Contact the Team"
+              subheader="Get in touch with the Leetmates team"
+              onClick={() => setSubpage("Contact the Team")}
+            />
+            <SettingButton
+              icon={<IoEyeOutline size={20} />}
+              header="Activity Sharing"
+              subheader="Choose what friends can see"
+              onClick={() => setSubpage("Activity Sharing")}
+            />
+            <SettingButton
+              icon={<IoTrashOutline size={20} />}
+              header="Delete Account"
+              subheader="Permanently delete your account and data"
+              onClick={() => setSubpage("Delete Account")}
+            />
           </div>
         )}
 
         {subpage === "Notifications" && <Notifications />}
+        {subpage === "Activity Sharing" && <ActivitySharing />}
+        {subpage === "Contact the Team" && <ContactTeam />}
+        {subpage === "Delete Account" && (
+          <DeleteAccount
+            setConfirmDelete={setConfirmDelete}
+            deleting={deleting}
+          />
+        )}
       </div>
+
+      {confirmDelete && (
+        <ConfirmationPopup
+          title="Delete your account?"
+          message="This permanently deletes your account, profile images, and associated data. This action cannot be undone."
+          confirmLabel="Delete account"
+          destructive
+          busy={deleting}
+          onConfirm={() => void deleteAccount()}
+          onCancel={() => setConfirmDelete(false)}
+        />
+      )}
     </div>
   );
 }

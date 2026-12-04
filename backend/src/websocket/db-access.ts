@@ -1,6 +1,6 @@
 import { db } from '../db';
-import { usersTable, friendsTable } from '../db/schema';
-import { eq, or, inArray } from 'drizzle-orm';
+import { usersTable, friendsTable, pushSubscriptionsTable } from '../db/schema';
+import { eq, or, inArray, exists } from 'drizzle-orm';
 import type { UserId } from '../types/websocket';
 
 export async function getUserInfo(uid: UserId) {
@@ -10,12 +10,21 @@ export async function getUserInfo(uid: UserId) {
       username: usersTable.username,
       profilePath: usersTable.profilePath,
       lastSeen: usersTable.lastSeen,
+      activitySharing: usersTable.activitySharing,
+      notificationsEnabled: exists(
+        db
+          .select()
+          .from(pushSubscriptionsTable)
+          .where(eq(pushSubscriptionsTable.userId, usersTable.id))
+      ),
     })
     .from(usersTable)
     .where(eq(usersTable.id, uid))
     .limit(1);
 
-  return user;
+  return user
+    ? { ...user, notificationsEnabled: Boolean(user.notificationsEnabled) }
+    : undefined;
 }
 
 export async function getFriendList(uid: UserId) {

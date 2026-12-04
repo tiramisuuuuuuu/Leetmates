@@ -17,20 +17,47 @@ export interface FriendPresence {
 }
 
 export interface WebsocketElement {
-  connectionId: number;
-  websocket: WSContext;
+  connections: Map<
+    number,
+    { websocket: WSContext; leetcodeProblem: string | null }
+  >;
   presence: FriendPresence;
+  activitySharing: boolean;
 }
 
 export interface PresenceSnapshot {
   type: 'presence:snapshot';
   self: FriendPresence;
   friends: FriendPresence[];
+  activitySharing: boolean;
+}
+
+export interface ActivitySharingUpdate {
+  type: 'activity-sharing:update';
+  activitySharing: boolean;
 }
 
 export interface PresenceUpdate {
   type: 'presence:update';
   friend: FriendPresence;
+}
+
+export interface FriendRequestNotification {
+  type: 'friend-request';
+  senderId: UserId;
+  username: string;
+  showToast: boolean;
+}
+
+export interface FriendshipAdded {
+  type: 'friendship:added';
+  friend: FriendPresence;
+  notificationsEnabled: boolean;
+}
+
+export interface FriendshipRemoved {
+  type: 'friendship:removed';
+  friendId: UserId;
 }
 
 export interface ErrorMessage {
@@ -39,7 +66,14 @@ export interface ErrorMessage {
   message: string;
 }
 
-export type ServerMessage = PresenceSnapshot | PresenceUpdate | ErrorMessage;
+export type ServerMessage =
+  | PresenceSnapshot
+  | ActivitySharingUpdate
+  | PresenceUpdate
+  | FriendRequestNotification
+  | FriendshipAdded
+  | FriendshipRemoved
+  | ErrorMessage;
 
 export interface LeetcodeStatusMessage {
   type: 'leetcode:status';

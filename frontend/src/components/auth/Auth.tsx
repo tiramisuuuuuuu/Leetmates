@@ -32,7 +32,7 @@ export default function Auth() {
       <div className="hidden @xs:block w-px shrink-0 bg-ink/15 my-6" />
 
       {/* Right: Auth */}
-      <div className="flex-1 min-w-0 flex flex-col justify-center gap-1.5 px-4">
+      <div className="flex-1 min-w-0 min-h-0 overflow-hidden flex flex-col justify-center gap-1.5 px-4">
         {mode === "login" ? (
           <Login
             onSwitchToRegister={() => setMode("register")}

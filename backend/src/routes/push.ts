@@ -194,7 +194,8 @@ pushRoutes.post('/ping', async (c) => {
     .where(
       and(
         eq(pushLogsTable.senderId, uid),
-        eq(pushLogsTable.recipientId, friendUid)
+        eq(pushLogsTable.recipientId, friendUid),
+        eq(pushLogsTable.type, 'ping')
       )
     )
     .orderBy(desc(pushLogsTable.createdAt))
@@ -226,6 +227,7 @@ pushRoutes.post('/ping', async (c) => {
   await db.insert(pushLogsTable).values({
     senderId: uid,
     recipientId: friendUid,
+    type: 'ping',
   });
 
   const activeSubscriptions = subscriptions.filter((s) => s.loggedIn);
