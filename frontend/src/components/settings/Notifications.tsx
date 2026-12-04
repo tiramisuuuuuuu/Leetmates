@@ -136,7 +136,7 @@ export default function Notifications() {
                 type="button"
                 className="font-semibold text-clay-dark underline underline-offset-2 hover:text-clay"
                 onClick={() =>
-                  window.open(assetPrefix + "NotificationsGuide.pdf")
+                  window.open(assetPrefix + "LeetmatesNotificationsGuide.pdf")
                 }
               >
                 Troubleshooting guide

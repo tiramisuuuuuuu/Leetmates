@@ -21,6 +21,7 @@ export const usersTable = pgTable(
     lastSeen: timestamp('last_seen', { withTimezone: true }),
     matchingPreference: text().default('everyone'),
     activitySharing: boolean().notNull().default(true),
+    legalVersion: varchar({ length: 32 }),
     profilePath: text(),
     friendCode: text(),
 

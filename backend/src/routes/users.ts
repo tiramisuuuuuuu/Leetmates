@@ -15,6 +15,7 @@ import { DatabaseError } from 'pg';
 import { updateActivitySharing } from '../websocket/presence-handler';
 
 const userRoutes = new Hono<{ Variables: AppVariables }>();
+const LEGAL_DOCUMENT_VERSION = '2026-12-03';
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 function generateFriendCode(length = 8): string {
@@ -30,6 +31,16 @@ userRoutes.post('/create', async (c) => {
   const body = await c.req.json();
   const { username } = body;
 
+  if (
+    typeof username !== 'string' ||
+    !username.trim() ||
+    body.legalVersion !== LEGAL_DOCUMENT_VERSION ||
+    body.acceptedLegalDocuments !== true ||
+    body.acknowledgedActivitySharing !== true
+  ) {
+    return c.json({ error: 'Legal agreement is required' }, 400);
+  }
+
   const MAX_RETRIES = 5;
 
   for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
@@ -37,7 +48,12 @@ userRoutes.post('/create', async (c) => {
     try {
       const newUser = await db
         .insert(usersTable)
-        .values({ id, username, friendCode })
+        .values({
+          id,
+          username: username.trim(),
+          legalVersion: LEGAL_DOCUMENT_VERSION,
+          friendCode,
+        })
         .returning();
 
       return c.json(newUser, 201);
@@ -56,7 +72,11 @@ userRoutes.post('/create', async (c) => {
 
   const newUser = await db
     .insert(usersTable)
-    .values({ id, username })
+    .values({
+      id,
+      username: username.trim(),
+      legalVersion: LEGAL_DOCUMENT_VERSION,
+    })
     .returning();
 
   return c.json(newUser, 201);

@@ -39,7 +39,9 @@ export default function TestMessage({
           <button
             type="button"
             className="text-[12px] text-ink-muted underline underline-offset-2 hover:text-ink"
-            onClick={() => window.open(assetPrefix + "NotificationsGuide.pdf")}
+            onClick={() =>
+              window.open(assetPrefix + "LeetmatesNotificationsGuide.pdf")
+            }
           >
             Troubleshooting guide
           </button>
