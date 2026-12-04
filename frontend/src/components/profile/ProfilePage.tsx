@@ -103,7 +103,7 @@ export default function ProfilePage({
   return (
     <div className="absolute top-0 left-0 w-full h-full bg-cream/80 backdrop-blur-md flex flex-col text-xs text-start overflow-hidden">
       {/* menu board header */}
-      <div className="relative flex flex-row justify-between items-center py-2 px-3">
+      <div className="relative flex flex-row justify-between items-center py-2 px-3 mr-1.5">
         <button
           onClick={() => (!editing ? closeModal() : handleBack())}
           className="h-6 flex flex-row items-center gap-1 text-ink-muted hover:text-ink text-xs font-semibold cursor-pointer rounded-full  transition-colors"
@@ -129,7 +129,7 @@ export default function ProfilePage({
       <div className="relative flex-1 flex flex-col overflow-y-scroll [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:bg-ink/20 [&::-webkit-scrollbar-thumb]:rounded-full">
         {profile && (
           <div className="flex flex-col px-3 pb-5 gap-1.5">
-            <div className="ml-1.5 flex flex-col justify-center items-center gap-1">
+            <div className="flex flex-col justify-center items-center gap-1">
               {!editing ? (
                 <ProfilePhoto profilePath={profile.profilePath} />
               ) : (
@@ -139,7 +139,7 @@ export default function ProfilePage({
 
             <MenuHeading label="Account Details" />
             <div className="w-full flex flex-col justify-center py-1.5 px-1.5 border-1 border-ink/[0.06] rounded-lg">
-              <AccountDetailsForm profile={profile} editing={editing} />
+              <AccountDetailsForm editing={editing} />
             </div>
 
             <MenuHeading label="Matching Data" />

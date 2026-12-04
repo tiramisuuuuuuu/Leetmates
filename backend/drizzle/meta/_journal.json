@@ -15,6 +15,27 @@
       "when": 1796152503108,
       "tag": "0001_brainy_living_mummy",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796338098804,
+      "tag": "0002_fancy_tenebrous",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796346272550,
+      "tag": "0003_lonely_santa_claus",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796358266094,
+      "tag": "0004_omniscient_gideon",
+      "breakpoints": true
     }
   ]
 }

@@ -24,6 +24,17 @@ export interface FriendPreview {
   friendStatus: string | null;
 }
 
+export const suggestedMatchesSchema = z.array(
+  z.object({
+    id: z.uuid(),
+    username: z.string(),
+    profilePath: z.string().nullable(),
+    matchReason: z.array(z.enum(["country", "currentStatus"])),
+  }),
+);
+
+export type SuggestedMatch = z.infer<typeof suggestedMatchesSchema>[number];
+
 export const fetchFriendPreviewSchema = z.object({
   id: z.uuid(),
   username: z.string(),

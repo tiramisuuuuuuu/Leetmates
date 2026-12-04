@@ -1,40 +1,58 @@
 import { useEffect } from "react";
-import { useProfile } from "../store/profileStore";
+import {
+  notifyActivitySharingChanged,
+  useProfile,
+} from "../store/profileStore";
 import { apiFetch } from "../api/apiHelper";
 import { fetchProfileSchema } from "../types/profile";
 import { useProfileForm } from "../store/profileFormStore";
 import { useAuth } from "../store/authStore";
 
+let loadedUserId: string | null = null;
+let inFlight: { userId: string; promise: Promise<void> } | null = null;
+
+function fetchProfileForUser(userId: string) {
+  if (loadedUserId === userId) return Promise.resolve();
+  if (inFlight?.userId === userId) return inFlight.promise;
+
+  const promise = (async () => {
+    try {
+      const response = await apiFetch("/users");
+      if (!response.ok) throw new Error("Could not fetch profile");
+      const parsed = fetchProfileSchema.safeParse(await response.json());
+      if (!parsed.success) throw new Error("Invalid profile response");
+      if (useAuth.getState().session?.user.id !== userId) return;
+
+      useProfile.getState().setProfile(parsed.data);
+      notifyActivitySharingChanged(parsed.data.activitySharing);
+      loadedUserId = userId;
+    } catch (error) {
+      console.error("Failed to fetch profile:", error);
+    }
+  })().finally(() => {
+    if (inFlight?.userId === userId) inFlight = null;
+  });
+
+  inFlight = { userId, promise };
+  return promise;
+}
+
 export function useUserProfile() {
   const profile = useProfile((state) => state.profile);
-  const isLoggedIn = useAuth((state) => state.session !== null);
+  const session = useAuth((state) => state.session);
+  const userId = session?.user.id ?? null;
 
   useEffect(() => {
-    async function fetchProfile() {
-      try {
-        const response = await apiFetch("/users");
-        const body = await response.json();
-        const parsed = fetchProfileSchema.safeParse(body);
-
-        if (!parsed.success) {
-          console.log("Error ", parsed.error.issues);
-          throw "Zod Error";
-        }
-
-        useProfile.getState().setProfile(parsed.data);
-      } catch (err) {
-        console.error("Failed to fetch profile: ", err);
-      }
+    if (!userId) {
+      loadedUserId = null;
+      return;
     }
+    void fetchProfileForUser(userId);
+  }, [userId]);
 
-    if (!profile) {
-      if (isLoggedIn) {
-        fetchProfile();
-      }
-    } else {
-      useProfileForm.getState().initForm(profile);
-    }
-  }, [profile, isLoggedIn]);
+  useEffect(() => {
+    if (profile) useProfileForm.getState().initForm(profile);
+  }, [profile]);
 
   return profile;
 }

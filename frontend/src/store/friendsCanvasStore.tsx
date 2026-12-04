@@ -6,10 +6,13 @@ interface FriendsCanvasState {
   friendToIndex: Record<string, number>;
   worldPositions: Pair<string, number[]>[];
   latestX: number;
+  activeFriendIds: string[];
+  activeMatchIds: string[];
   addFriend: (uid: string) => void;
   removeFriend: (uid: string) => void;
   clearFriends: () => void;
   syncFriends: (friendIds: string[]) => void;
+  syncMatches: (matchIds: string[]) => void;
 }
 
 const INITIAL_X = 0;
@@ -36,42 +39,10 @@ function latestPositionX(positions: Pair<string, number[]>[]) {
   return positions.length ? positions[positions.length - 1][1][0] : INITIAL_X;
 }
 
-export const useFriendsCanvas = create<FriendsCanvasState>()((set, get) => ({
-  friendToIndex: {},
-  worldPositions: [],
-  latestX: INITIAL_X,
-  addFriend: (uid) => {
-    const { friendToIndex, worldPositions } = get();
-    if (Object.hasOwn(friendToIndex, uid)) return;
-
-    const positions = compactPositions([
-      ...worldPositions,
-      [uid, [0, randomY()]],
-    ]);
-    set({
-      friendToIndex: indexPositions(positions),
-      worldPositions: positions,
-      latestX: latestPositionX(positions),
-    });
-  },
-  removeFriend: (uid) => {
-    const { friendToIndex, worldPositions } = get();
-    if (!Object.hasOwn(friendToIndex, uid)) return;
-
-    const positions = compactPositions(
-      worldPositions.filter(([id]) => id !== uid),
-    );
-    set({
-      friendToIndex: indexPositions(positions),
-      worldPositions: positions,
-      latestX: latestPositionX(positions),
-    });
-  },
-  clearFriends: () =>
-    set({ friendToIndex: {}, worldPositions: [], latestX: INITIAL_X }),
-  syncFriends: (friendIds) => {
-    const { worldPositions } = get();
-    const activeIds = new Set(friendIds);
+export const useFriendsCanvas = create<FriendsCanvasState>()((set, get) => {
+  const syncPositions = () => {
+    const { worldPositions, activeFriendIds, activeMatchIds } = get();
+    const activeIds = new Set([...activeFriendIds, ...activeMatchIds]);
     const positions = worldPositions.filter(
       ([uid]) => uid === "self" || activeIds.has(uid),
     );
@@ -94,5 +65,56 @@ export const useFriendsCanvas = create<FriendsCanvasState>()((set, get) => ({
       worldPositions: compacted,
       latestX: latestPositionX(compacted),
     });
-  },
-}));
+  };
+
+  return {
+    friendToIndex: {},
+    worldPositions: [],
+    latestX: INITIAL_X,
+    activeFriendIds: [],
+    activeMatchIds: [],
+    addFriend: (uid) => {
+      const { friendToIndex, worldPositions } = get();
+      if (Object.hasOwn(friendToIndex, uid)) return;
+
+      const positions = compactPositions([
+        ...worldPositions,
+        [uid, [0, randomY()]],
+      ]);
+      set({
+        friendToIndex: indexPositions(positions),
+        worldPositions: positions,
+        latestX: latestPositionX(positions),
+      });
+    },
+    removeFriend: (uid) => {
+      const { friendToIndex, worldPositions } = get();
+      if (!Object.hasOwn(friendToIndex, uid)) return;
+
+      const positions = compactPositions(
+        worldPositions.filter(([id]) => id !== uid),
+      );
+      set({
+        friendToIndex: indexPositions(positions),
+        worldPositions: positions,
+        latestX: latestPositionX(positions),
+      });
+    },
+    clearFriends: () =>
+      set({
+        friendToIndex: {},
+        worldPositions: [],
+        latestX: INITIAL_X,
+        activeFriendIds: [],
+        activeMatchIds: [],
+      }),
+    syncFriends: (friendIds) => {
+      set({ activeFriendIds: friendIds });
+      syncPositions();
+    },
+    syncMatches: (matchIds) => {
+      set({ activeMatchIds: matchIds });
+      syncPositions();
+    },
+  };
+});

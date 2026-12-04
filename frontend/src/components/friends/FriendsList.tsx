@@ -2,16 +2,19 @@ import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CiInboxIn } from "react-icons/ci";
 import { IoIosAdd, IoIosArrowBack } from "react-icons/io";
-import { IoMoonOutline } from "react-icons/io5";
+import { IoClose, IoMoonOutline } from "react-icons/io5";
 import { MdOutlineNotificationsActive, MdPersonAdd } from "react-icons/md";
 import { TbDotsVertical } from "react-icons/tb";
-import { apiFetch } from "../../api/apiHelper";
+import { HiSparkles } from "react-icons/hi2";
+import { useLobbyNav } from "../../store/lobbyNavStore";
 import { fetchSignedUrl } from "../../api/supabase";
 import { useAssetPrefix } from "../../store/assetPrefixStore";
 import { useDarkMode } from "../../store/darkModeStore";
 import { usePresence } from "../../store/presenceStore";
 import { useToast } from "../../store/toastStore";
 import { useFriends } from "../../hooks/useFriends";
+import { useMatches } from "../../hooks/useMatches";
+import { apiFetch } from "../../api/apiHelper";
 import { useFriendsCanvas } from "../../store/friendsCanvasStore";
 import { fetchFriendPreviewsSchema } from "../../types/friend";
 import { useUserProfile } from "../../hooks/useProfile";
@@ -21,6 +24,7 @@ import {
   type FriendPresence,
   type PresenceStatus,
 } from "../../types/presence";
+import type { Friend as FriendData, SuggestedMatch } from "../../types/friend";
 import AddFriend from "./AddFriend";
 import IncomingRequests from "./IncomingRequests";
 import ConfirmationPopup from "../ui/ConfirmationPopup";
@@ -283,6 +287,90 @@ function FriendRow({
   );
 }
 
+function MatchRow({
+  match,
+  assetPrefix,
+  onSendRequest,
+  onDismiss,
+}: {
+  match: SuggestedMatch;
+  assetPrefix: string;
+  onSendRequest: (uid: string) => Promise<void>;
+  onDismiss: (uid: string) => Promise<void>;
+}) {
+  const [sending, setSending] = useState(false);
+  const { data: signedUrl } = useQuery({
+    queryKey: ["profilePhoto", match.profilePath],
+    queryFn: () => fetchSignedUrl(match.profilePath!),
+    enabled: !!match.profilePath,
+    staleTime: 55 * 60 * 1000,
+  });
+  const reasons = match.matchReason
+    .map((reason) => (reason === "country" ? "country" : "current status"))
+    .join(" and ");
+
+  async function handleSend() {
+    setSending(true);
+    try {
+      await onSendRequest(match.id);
+    } finally {
+      setSending(false);
+    }
+  }
+
+  async function handleDismiss() {
+    setSending(true);
+    try {
+      await onDismiss(match.id);
+    } finally {
+      setSending(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-row items-center gap-2 py-2 px-1">
+      <div className="relative shrink-0">
+        <img
+          src={signedUrl ?? assetPrefix + "defaultProfile.svg"}
+          alt={match.username}
+          className="rounded-full w-8 h-8 bg-white object-cover border-2 border-clay/60"
+          draggable={false}
+        />
+        <span
+          aria-hidden
+          className="absolute -bottom-0.5 -right-0.5 flex justify-center items-center w-3.5 h-3.5 rounded-full bg-clay text-cream border border-cream"
+        >
+          <HiSparkles size={8} />
+        </span>
+      </div>
+      <div className="flex-1 min-w-0 flex flex-col items-start leading-tight">
+        <span className="font-semibold text-[13px] text-ink truncate max-w-full">
+          {match.username}
+        </span>
+        <span className="text-[10.5px] text-ink/50">Same {reasons}</span>
+      </div>
+      <button
+        onClick={handleSend}
+        disabled={sending}
+        aria-label={`Send friend request to ${match.username}`}
+        title="Send friend request"
+        className="shrink-0 p-1 rounded-full text-clay hover:bg-clay/10 cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-default"
+      >
+        <MdPersonAdd size={16} />
+      </button>
+      <button
+        onClick={handleDismiss}
+        disabled={sending}
+        aria-label={`Dismiss suggestion ${match.username}`}
+        title="Not interested"
+        className="shrink-0 p-1 rounded-full text-ink-muted hover:text-ink hover:bg-ink/10 cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-default"
+      >
+        <IoClose size={16} />
+      </button>
+    </div>
+  );
+}
+
 function MenuHeading({ label, count }: { label: string; count: number }) {
   return (
     <div className="flex flex-row items-center gap-2 px-1 pt-3 pb-1">
@@ -309,10 +397,35 @@ export default function FriendsList({
   const presenceFriends = usePresence((state) => state.friends);
   const removeCanvasFriend = useFriendsCanvas((state) => state.removeFriend);
   const friends = useFriends();
+
+  const profile = useUserProfile();
+  const canMatch = profile?.matchingPreference === "everyone";
+  const activitySharing = profile?.activitySharing !== false;
+  const [openedFromMatch] = useState(
+    () => useLobbyNav.getState().showMatchesOnOpen,
+  );
+  const clearShowMatches = useLobbyNav((state) => state.clearShowMatches);
+  const matchesEnabled = useLobbyNav((state) => state.matchesEnabled);
+  const toggleMatches = useLobbyNav((state) => state.toggleMatches);
+  const matchesActive = matchesEnabled && canMatch && activitySharing;
+  // Matches are based on country and status, so with neither set there is nothing to match on
+  const missingMatchFields =
+    !!profile && !profile.countryCode && !profile.currentStatus;
+  const matchesQuery = useMatches(matchesActive && !missingMatchFields);
+  const matchesSectionRef = useRef<HTMLDivElement>(null);
+  const showToast = useToast((state) => state.showToast);
+
+  useEffect(() => {
+    clearShowMatches();
+  }, [clearShowMatches]);
+
+  useEffect(() => {
+    if (openedFromMatch && matchesQuery.data) {
+      matchesSectionRef.current?.scrollIntoView({ block: "start" });
+    }
+  }, [openedFromMatch, matchesQuery.data]);
   const now = useNow();
   const queryClient = useQueryClient();
-  const showToast = useToast((state) => state.showToast);
-  const profile = useUserProfile();
   const darkMode = useDarkMode((state) => state.darkMode);
   const { data: incomingRequests = [] } = useQuery({
     queryKey: ["incoming_friend_requests"],
@@ -385,18 +498,69 @@ export default function FriendsList({
     ({ presence }) => (presence?.status ?? "offline") === "offline",
   );
 
+  async function sendFriendRequest(uid: string) {
+    try {
+      const response = await apiFetch("/friends/request", {
+        method: "POST",
+        body: JSON.stringify({ recipientUid: uid }),
+      });
+      if (!response.ok) throw new Error(await response.text());
+      showToast("success", "Friend request sent");
+      await matchesQuery.refetch();
+    } catch (error) {
+      console.error("Failed to send friend request:", error);
+      showToast("error", "Error sending request");
+    }
+  }
+
+  async function dismissMatch(uid: string) {
+    try {
+      const response = await apiFetch("/friends/dismiss-match", {
+        method: "POST",
+        body: JSON.stringify({ matchUid: uid }),
+      });
+      if (!response.ok) throw new Error(await response.text());
+      queryClient.setQueriesData<SuggestedMatch[]>(
+        { queryKey: ["friend_matches"] },
+        (matches) => matches?.filter((match) => match.id !== uid),
+      );
+    } catch (error) {
+      console.error("Failed to dismiss match:", error);
+      showToast("error", "Could not dismiss suggestion");
+    }
+  }
+
   return (
     <div className="absolute top-0 left-0 flex h-full w-full flex-col overflow-hidden bg-cream/80 text-start text-xs backdrop-blur-md">
-      <div className="relative flex flex-row items-center justify-between px-3 py-2">
+      <div className="relative mr-1.5 flex flex-row items-center justify-between px-3 py-2">
         <button
           onClick={closeModal}
-          className="flex cursor-pointer flex-row items-center gap-1 rounded-full text-xs font-semibold text-ink-muted transition-colors hover:text-ink"
+          className="flex shrink-0 cursor-pointer flex-row items-center gap-1 rounded-full text-xs font-semibold text-ink-muted transition-colors hover:text-ink"
         >
           <IoIosArrowBack size={14} />
           Lobby
         </button>
 
-        <div className="flex flex-row gap-1">
+        <div className="flex shrink-0 flex-row items-center gap-1">
+          {canMatch && (
+            <button
+              aria-pressed={matchesEnabled}
+              onClick={() => {
+                const turningOn = !matchesEnabled;
+                toggleMatches();
+                if (turningOn && activitySharing) {
+                  void matchesQuery.refetch();
+                }
+              }}
+              className={`flex h-6 shrink-0 items-center gap-1 rounded-full border px-2 text-[10px] font-semibold cursor-pointer transition-colors [@container(max-width:480px)]:px-1.5 [@container(max-width:480px)]:text-[9px] ${matchesEnabled ? "bg-clay text-cream border-clay" : "bg-cream text-clay border-clay hover:bg-clay hover:text-cream"}`}
+            >
+              <HiSparkles size={10} />
+              <span className="[@container(max-width:480px)]:hidden">
+                Suggest Matches:
+              </span>
+              {matchesEnabled ? "On" : "Off"}
+            </button>
+          )}
           {incomingRequests.length > 0 && (
             <button
               aria-label="Incoming friend requests"
@@ -460,6 +624,7 @@ export default function FriendsList({
             <p className="mt-1 max-w-56 text-[11px] leading-relaxed text-ink-muted">
               Add a friend to study together.
               {profile?.matchingPreference === "everyone" &&
+                activitySharing &&
                 " Or hang out here and we’ll match you with a new Leetmate."}
             </p>
             <button
@@ -513,6 +678,65 @@ export default function FriendsList({
                     onAction={setPendingAction}
                   />
                 ))}
+              </div>
+            )}
+          </div>
+        )}
+        {connected && matchesEnabled && canMatch && (
+          <div ref={matchesSectionRef} className="flex flex-col px-3 pb-2">
+            <MenuHeading
+              label="Suggested Matches"
+              count={matchesQuery.data?.length ?? 0}
+            />
+            {!activitySharing ? (
+              <p className="my-2 rounded-lg border border-clay/20 bg-cream-muted/70 px-3 py-2 text-[10px] leading-relaxed text-ink-muted">
+                Suggested matches are unavailable while activity sharing is off.
+                Turn it on in Settings to participate and receive suggestions.
+              </p>
+            ) : missingMatchFields ? (
+              <p className="my-2 rounded-lg border border-clay/20 bg-cream-muted/70 px-3 py-2 text-[10px] leading-relaxed text-ink-muted">
+                Suggested matches are based on your country and current status.
+                Add at least one on your Profile to get suggestions.
+              </p>
+            ) : matchesQuery.isLoading ? (
+              <div
+                aria-live="polite"
+                className="my-2 flex items-center gap-2 rounded-lg border border-ink/10 bg-cream-accent px-3 py-3"
+              >
+                <span className="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-clay/20 border-t-clay" />
+                <div>
+                  <p className="text-[11px] font-semibold text-ink">
+                    Finding study buddies
+                  </p>
+                  <p className="mt-0.5 text-[10px] text-ink-muted">
+                    Looking for Leetmates who match your profile.
+                  </p>
+                </div>
+              </div>
+            ) : matchesQuery.data?.length ? (
+              matchesQuery.data.map((match) => (
+                <MatchRow
+                  key={match.id}
+                  match={match}
+                  assetPrefix={assetPrefix}
+                  onSendRequest={sendFriendRequest}
+                  onDismiss={dismissMatch}
+                />
+              ))
+            ) : (
+              <div
+                aria-live="polite"
+                className="my-2 flex flex-col items-center rounded-lg border border-dashed border-clay/30 bg-cream-muted/70 px-3 py-4 text-center"
+              >
+                <span className="mb-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-clay/10 text-clay">
+                  <HiSparkles size={14} />
+                </span>
+                <p className="text-[11px] font-semibold text-ink">
+                  No study buddies at the café yet
+                </p>
+                <p className="mt-1 max-w-52 text-[10px] leading-relaxed text-ink-muted">
+                  Keep your seat warm. New Leetmates may join soon.
+                </p>
               </div>
             )}
           </div>

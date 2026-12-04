@@ -1,6 +1,7 @@
 import { useAssetPrefix } from "../store/assetPrefixStore";
 import { useAuth } from "../store/authStore";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
+import { useLobbyNav } from "../store/lobbyNavStore";
 import { IoSettingsOutline } from "react-icons/io5";
 import Auth from "./auth/Auth";
 import Profile from "./auth/Profile";
@@ -119,7 +120,8 @@ export default function Lobby() {
   const setShowNotificationsForm = useProfileForm(
     (state) => state.setShowNotificationsModal,
   );
-  const [modalOpen, setModalOpen] = useState<string | null>(null);
+  const modalOpen = useLobbyNav((state) => state.page);
+  const setModalOpen = useLobbyNav((state) => state.openPage);
 
   return (
     <QueryClientProvider client={queryClient}>
@@ -144,8 +146,10 @@ export default function Lobby() {
         {isLoggedIn && <FriendsCanvas />}
 
         {!authLoading && !isLoggedIn && (
-          <div className="absolute inset-5">
-            <Auth />
+          <div className="absolute inset-0 z-50 bg-black/20 p-4">
+            <div className="absolute inset-5">
+              <Auth />
+            </div>
           </div>
         )}
 

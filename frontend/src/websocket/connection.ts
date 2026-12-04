@@ -11,7 +11,7 @@ import {
   type FriendPresence,
   type PresenceState,
 } from "../types/presence";
-import { getActivity, initTabTracking } from "./listener";
+import { getActivity, initTabTracking, setActivityTracking } from "./listener";
 
 const WS_URL =
   String(import.meta.env.VITE_BACKEND_URL).replace(/^http/, "ws") + "/ws";
@@ -27,6 +27,7 @@ let socket: WebSocket | null = null;
 let pingTimer: ReturnType<typeof setInterval> | null = null;
 let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
 let reconnectDelay = MIN_RECONNECT_MS;
+let activitySharingEnabled: boolean | null = null;
 let friends = new Map<string, FriendPresence>();
 let friendRequestEvent: PresenceState["friendRequestEvent"] = null;
 let friendshipEvent: FriendshipEvent | null = null;
@@ -71,10 +72,12 @@ function send(message: ClientMessage) {
 
 function sendActivity() {
   const activity = getActivity();
-  send({
-    type: "leetcode:status",
-    leetcodeProblem: activity.leetcodeProblem,
-  });
+  if (activitySharingEnabled) {
+    send({
+      type: "leetcode:status",
+      leetcodeProblem: activity.leetcodeProblem,
+    });
+  }
   writeState({
     connected: socket?.readyState === WebSocket.OPEN,
     friends: [...friends.values()],
@@ -82,6 +85,31 @@ function sendActivity() {
     friendRequestEvent,
     friendshipEvent,
   });
+}
+
+function broadcastActivitySharing(enabled: boolean) {
+  void chrome.tabs.query({ url: "https://leetcode.com/*" }).then((tabs) => {
+    tabs.forEach((tab) => {
+      if (tab.id === undefined) return;
+      void chrome.tabs
+        .sendMessage(tab.id, {
+          type: "ACTIVITY_SHARING_SYNC",
+          activitySharing: enabled,
+        })
+        .catch(() => {});
+    });
+  });
+}
+
+function applyActivitySharing(enabled: boolean, notifyTabs: boolean) {
+  const changed = activitySharingEnabled !== enabled;
+  activitySharingEnabled = enabled;
+  if (changed) {
+    setActivityTracking(enabled);
+    sendActivity();
+    void sync();
+  }
+  if (notifyTabs) broadcastActivitySharing(enabled);
 }
 
 function clearReconnect() {
@@ -177,14 +205,20 @@ function handleMessage(event: MessageEvent) {
       if (
         !isFriendPresence(candidate.self) ||
         !Array.isArray(candidate.friends) ||
-        !candidate.friends.every(isFriendPresence)
+        !candidate.friends.every(isFriendPresence) ||
+        typeof candidate.activitySharing !== "boolean"
       ) {
         return;
       }
+      applyActivitySharing(candidate.activitySharing, true);
       friends = new Map(
         (candidate.friends as FriendPresence[]).map((f) => [f.uid, f]),
       );
       publishFriends();
+      break;
+    case "activity-sharing:update":
+      if (typeof candidate.activitySharing !== "boolean") return;
+      applyActivitySharing(candidate.activitySharing, true);
       break;
     case "presence:update":
       if (!isFriendPresence(candidate.friend)) return;
@@ -246,10 +280,12 @@ function disconnect() {
   writeState(EMPTY_PRESENCE);
 }
 
-// Connect while logged in with a LeetCode tab open; disconnect otherwise.
+// Keep presence connected while sharing is off so users can still see friends.
 async function sync() {
   const token = await getAccessToken();
-  const shouldConnect = token !== null && getActivity().onLeetcode;
+  if (activitySharingEnabled === null) return;
+  const shouldConnect =
+    token !== null && (!activitySharingEnabled || getActivity().onLeetcode);
 
   if (!shouldConnect) {
     if (socket || reconnectTimer) disconnect();
@@ -284,11 +320,12 @@ export function initPresenceConnection() {
     sendActivity();
     sync();
   });
-
   chrome.storage.onChanged.addListener((changes, areaName) => {
     if (areaName !== "local" || !changes[AUTH_STORAGE_KEY]) return;
 
     if (!changes[AUTH_STORAGE_KEY].newValue) {
+      activitySharingEnabled = null;
+      setActivityTracking(false);
       disconnect(); // signed out
       return;
     }
@@ -297,6 +334,15 @@ export function initPresenceConnection() {
       clearReconnect();
       reconnectDelay = MIN_RECONNECT_MS;
       sync();
+    }
+  });
+
+  chrome.runtime.onMessage.addListener((message) => {
+    if (
+      message?.type === "ACTIVITY_SHARING_SET" &&
+      typeof message.activitySharing === "boolean"
+    ) {
+      applyActivitySharing(message.activitySharing, false);
     }
   });
 

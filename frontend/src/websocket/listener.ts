@@ -11,6 +11,7 @@ export interface LeetcodeActivity {
 // tabId -> problem slug (null = on LeetCode but not on a problem).
 // Insertion order is recency: the most recently used tab is last.
 const leetcodeTabs = new Map<number, string | null>();
+let trackingEnabled = false;
 
 function parseUrl(url: string | undefined) {
   if (!url) return { isLeetcode: false, slug: null };
@@ -45,8 +46,10 @@ export function initTabTracking(
     last = serialized;
     onChange(activity);
   };
+  onTrackingChange = emit;
 
   const updateTab = (tabId: number, url: string | undefined) => {
+    if (!trackingEnabled) return;
     const { isLeetcode, slug } = parseUrl(url);
     leetcodeTabs.delete(tabId);
     if (isLeetcode) leetcodeTabs.set(tabId, slug);
@@ -90,15 +93,37 @@ export function initTabTracking(
     emit();
   });
 
-  // The service worker may have restarted: rebuild state from open tabs.
+  return () => {
+    chrome.webNavigation.onCommitted.removeListener(onNavigation);
+    chrome.webNavigation.onHistoryStateUpdated.removeListener(onNavigation);
+  };
+}
+
+function rebuildTrackedTabs() {
   chrome.tabs.query({ url: "https://leetcode.com/*" }).then((tabs) => {
+    if (!trackingEnabled) return;
+    leetcodeTabs.clear();
     tabs
       .sort((a, b) => Number(a.active) - Number(b.active)) // active tabs last
       .forEach((tab) => {
-        if (tab.id === undefined || leetcodeTabs.has(tab.id)) return;
+        if (tab.id === undefined) return;
         const { isLeetcode, slug } = parseUrl(tab.url);
         if (isLeetcode) leetcodeTabs.set(tab.id, slug);
       });
-    emit();
+    // The tab tracking callback is owned by initTabTracking.
+    onTrackingChange?.();
   });
+}
+
+let onTrackingChange: (() => void) | null = null;
+
+export function setActivityTracking(enabled: boolean) {
+  if (trackingEnabled === enabled) return;
+  trackingEnabled = enabled;
+  if (enabled) {
+    rebuildTrackedTabs();
+  } else {
+    leetcodeTabs.clear();
+    onTrackingChange?.();
+  }
 }

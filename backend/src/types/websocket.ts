@@ -17,14 +17,24 @@ export interface FriendPresence {
 }
 
 export interface WebsocketElement {
-  connections: Map<number, { websocket: WSContext; leetcodeProblem: string | null }>;
+  connections: Map<
+    number,
+    { websocket: WSContext; leetcodeProblem: string | null }
+  >;
   presence: FriendPresence;
+  activitySharing: boolean;
 }
 
 export interface PresenceSnapshot {
   type: 'presence:snapshot';
   self: FriendPresence;
   friends: FriendPresence[];
+  activitySharing: boolean;
+}
+
+export interface ActivitySharingUpdate {
+  type: 'activity-sharing:update';
+  activitySharing: boolean;
 }
 
 export interface PresenceUpdate {
@@ -58,6 +68,7 @@ export interface ErrorMessage {
 
 export type ServerMessage =
   | PresenceSnapshot
+  | ActivitySharingUpdate
   | PresenceUpdate
   | FriendRequestNotification
   | FriendshipAdded

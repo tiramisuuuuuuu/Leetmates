@@ -4,11 +4,12 @@ import {
   IoLockClosedOutline,
   IoPersonOutline,
 } from "react-icons/io5";
-import { SiLeetcode } from "react-icons/si";
 import { useToast } from "../../store/toastStore";
 import { signUpNewUser } from "../../api/supabase";
 import { apiFetch } from "../../api/apiHelper";
 import { useProfileForm } from "../../store/profileFormStore";
+import { useAssetPrefix } from "../../store/assetPrefixStore";
+import { LEGAL_DOCUMENT_VERSION } from "../../legal";
 
 export default function Register({
   onSwitchToLogin,
@@ -16,15 +17,23 @@ export default function Register({
   onSwitchToLogin: () => void;
 }) {
   const [email, setEmail] = useState("");
-  const [leetcodeUsername, setLeetcodeUsername] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [acceptedLegalDocuments, setAcceptedLegalDocuments] = useState(false);
+  const [acknowledgedActivitySharing, setAcknowledgedActivitySharing] =
+    useState(false);
   const showToast = useToast((state) => state.showToast);
+  const assetPrefix = useAssetPrefix((state) => state.assetPrefix);
 
   const handleSignUp = async () => {
-    if (!email || !password || !confirmPassword || !leetcodeUsername) {
+    if (!email || !password || !confirmPassword || !displayName.trim()) {
       showToast("error", "Please fill in all fields");
+      return;
+    }
+
+    if (!acceptedLegalDocuments || !acknowledgedActivitySharing) {
+      showToast("error", "Please review and accept both disclosures");
       return;
     }
 
@@ -45,8 +54,10 @@ export default function Register({
       const response = await apiFetch("/users/create", {
         method: "POST",
         body: JSON.stringify({
-          username: displayName,
-          leetcodeId: leetcodeUsername,
+          username: displayName.trim(),
+          legalVersion: LEGAL_DOCUMENT_VERSION,
+          acceptedLegalDocuments,
+          acknowledgedActivitySharing,
         }),
       });
       //   eslint-disable-next-line @typescript-eslint/no-throw-literal
@@ -81,7 +92,7 @@ export default function Register({
   };
 
   return (
-    <>
+    <div className="flex min-h-0 flex-1 mt-6 mb-2 flex-col gap-1.5 overflow-y-auto overscroll-contain pr-1 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-ink/20">
       <h3 className="hidden [@container(min-height:280px)]:block text-sm font-bold text-ink text-center">
         Sign Up
       </h3>
@@ -93,17 +104,6 @@ export default function Register({
           placeholder="Email address"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          className="w-full min-w-0 bg-transparent text-xs text-ink placeholder:text-ink-muted outline-none"
-        />
-      </div>
-
-      <div className="flex items-center gap-2 bg-cream-muted border border-ink/30 rounded-md px-2.5 py-0.5">
-        <SiLeetcode size={14} className="shrink-0 text-ink-muted opacity-70" />
-        <input
-          type="text"
-          placeholder="LeetCode username"
-          value={leetcodeUsername}
-          onChange={(e) => setLeetcodeUsername(e.target.value)}
           className="w-full min-w-0 bg-transparent text-xs text-ink placeholder:text-ink-muted outline-none"
         />
       </div>
@@ -141,6 +141,56 @@ export default function Register({
         />
       </div>
 
+      <div className="flex flex-col gap-2 rounded-md border border-ink/10 bg-cream-accent px-2 py-2 text-left">
+        <label className="flex cursor-pointer items-start gap-2 text-[10px] leading-relaxed text-ink-muted">
+          <input
+            type="checkbox"
+            checked={acceptedLegalDocuments}
+            onChange={(event) =>
+              setAcceptedLegalDocuments(event.target.checked)
+            }
+            className="mt-0.5 shrink-0 accent-clay"
+          />
+          <span>
+            I agree to the{" "}
+            <a
+              href={assetPrefix + "LeetmatesTermsAndConditions.pdf"}
+              target="_blank"
+              rel="noreferrer"
+              className="font-semibold text-clay-dark underline underline-offset-2"
+            >
+              Terms of Service
+            </a>{" "}
+            and acknowledge that I have read the{" "}
+            <a
+              href={assetPrefix + "LeetmatesPrivacyPolicy.pdf"}
+              target="_blank"
+              rel="noreferrer"
+              className="font-semibold text-clay-dark underline underline-offset-2"
+            >
+              Privacy Policy
+            </a>
+            .
+          </span>
+        </label>
+
+        <label className="flex cursor-pointer items-start gap-2 text-[10px] leading-relaxed text-ink-muted">
+          <input
+            type="checkbox"
+            checked={acknowledgedActivitySharing}
+            onChange={(event) =>
+              setAcknowledgedActivitySharing(event.target.checked)
+            }
+            className="mt-0.5 shrink-0 accent-clay"
+          />
+          <span>
+            I understand that Leetmates collects my current LeetCode problem
+            title and shares my activity status with my accepted friends while I
+            use the extension. This can be toggled in Settings.
+          </span>
+        </label>
+      </div>
+
       <button
         onClick={handleSignUp}
         className="w-full flex items-center justify-center gap-1.5 bg-clay hover:bg-clay-dark text-white text-xs font-semibold rounded-md py-0.5 cursor-pointer"
@@ -163,6 +213,6 @@ export default function Register({
           Log In Instead
         </button>
       </div>
-    </>
+    </div>
   );
 }
