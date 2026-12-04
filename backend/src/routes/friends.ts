@@ -529,6 +529,7 @@ friendRoutes.get('/matches', async (c) => {
   const requester = await getRequestorInfo(uid);
 
   if (!requester) return c.text('User not found', 404);
+  // Intentionally no fallback for users with neither country nor status: every match needs a reason
   if (
     requester.matchingPreference !== 'everyone' ||
     !requester.activitySharing ||

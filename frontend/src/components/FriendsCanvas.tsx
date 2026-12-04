@@ -289,7 +289,10 @@ export default function FriendsCanvas() {
   );
   const showMatchesToggle = canMatch && !overlayOpen && !profileFormOpen;
   const matchesActive = matchesEnabled && canMatch && activitySharing;
-  const matches = useMatches(matchesActive);
+  // Matches are based on country and status, so with neither set there is nothing to match on
+  const missingMatchFields =
+    !!profile && !profile.countryCode && !profile.currentStatus;
+  const matches = useMatches(matchesActive && !missingMatchFields);
   const openMatches = useLobbyNav((state) => state.openMatches);
   const presenceFriends = usePresence((state) => state.friends);
 
@@ -328,13 +331,15 @@ export default function FriendsCanvas() {
       ? "Turn on activity sharing in Settings to participate in suggested matches."
       : !matchesActive
         ? null
-        : matches.isLoading
-          ? "Finding matches…"
-          : matches.isError
-            ? "Could not load matches."
-            : matchById.size === 0
-              ? "No matches right now."
-              : null;
+        : missingMatchFields
+          ? "Add your country or current status on your Profile to get matches."
+          : matches.isLoading
+            ? "Finding matches…"
+            : matches.isError
+              ? "Could not load matches."
+              : matchById.size === 0
+                ? "No matches right now."
+                : null;
 
   useEffect(() => {
     if (profile && activitySharing && selfActivity.onLeetcode) {

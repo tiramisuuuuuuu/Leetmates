@@ -408,7 +408,10 @@ export default function FriendsList({
   const matchesEnabled = useLobbyNav((state) => state.matchesEnabled);
   const toggleMatches = useLobbyNav((state) => state.toggleMatches);
   const matchesActive = matchesEnabled && canMatch && activitySharing;
-  const matchesQuery = useMatches(matchesActive);
+  // Matches are based on country and status, so with neither set there is nothing to match on
+  const missingMatchFields =
+    !!profile && !profile.countryCode && !profile.currentStatus;
+  const matchesQuery = useMatches(matchesActive && !missingMatchFields);
   const matchesSectionRef = useRef<HTMLDivElement>(null);
   const showToast = useToast((state) => state.showToast);
 
@@ -685,6 +688,11 @@ export default function FriendsList({
               <p className="my-2 rounded-lg border border-clay/20 bg-cream-muted/70 px-3 py-2 text-[10px] leading-relaxed text-ink-muted">
                 Suggested matches are unavailable while activity sharing is off.
                 Turn it on in Settings to participate and receive suggestions.
+              </p>
+            ) : missingMatchFields ? (
+              <p className="my-2 rounded-lg border border-clay/20 bg-cream-muted/70 px-3 py-2 text-[10px] leading-relaxed text-ink-muted">
+                Suggested matches are based on your country and current status.
+                Add at least one on your Profile to get suggestions.
               </p>
             ) : matchesQuery.isFetching ? (
               <p className="py-2 px-1 text-ink/50">Finding matches…</p>
