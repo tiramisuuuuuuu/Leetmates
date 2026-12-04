@@ -1,8 +1,13 @@
 {
-  "name": "Hello Extensions",
+  "name": "Leetmates",
   "description": "Base Level Extension",
   "version": "1.0",
   "manifest_version": 3,
+  "icons": {
+    "16": "lmlogo.png",
+    "48": "lmlogo.png",
+    "128": "lmlogo.png"
+  },
   "permissions": ["storage", "webNavigation", "notifications"],
   "action": {
     "default_popup": "index.html",
