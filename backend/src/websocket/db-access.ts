@@ -10,6 +10,7 @@ export async function getUserInfo(uid: UserId) {
       username: usersTable.username,
       profilePath: usersTable.profilePath,
       lastSeen: usersTable.lastSeen,
+      activitySharing: usersTable.activitySharing,
       notificationsEnabled: exists(
         db
           .select()

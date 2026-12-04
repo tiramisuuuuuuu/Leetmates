@@ -2,7 +2,10 @@
 // Owns the single presence WebSocket for the extension (runs in the
 // background service worker). The UI reads presence from chrome.storage.
 
-import { AUTH_STORAGE_KEY } from "../api/chromeStorage";
+import {
+  AUTH_STORAGE_KEY,
+  PROFILE_STORAGE_KEY,
+} from "../api/chromeStorage";
 import {
   EMPTY_PRESENCE,
   PRESENCE_STORAGE_KEY,
@@ -11,7 +14,11 @@ import {
   type FriendPresence,
   type PresenceState,
 } from "../types/presence";
-import { getActivity, initTabTracking } from "./listener";
+import {
+  getActivity,
+  initTabTracking,
+  setActivityTracking,
+} from "./listener";
 
 const WS_URL =
   String(import.meta.env.VITE_BACKEND_URL).replace(/^http/, "ws") + "/ws";
@@ -63,6 +70,18 @@ async function getAccessToken(): Promise<string | null> {
   }
 }
 
+async function isActivitySharingEnabled(): Promise<boolean> {
+  try {
+    const result = await chrome.storage.local.get(PROFILE_STORAGE_KEY);
+    const raw = result[PROFILE_STORAGE_KEY] as string | undefined;
+    if (!raw) return true;
+    const profile = JSON.parse(raw)?.state?.profile;
+    return profile?.activitySharing !== false;
+  } catch {
+    return true;
+  }
+}
+
 function send(message: ClientMessage) {
   if (socket?.readyState === WebSocket.OPEN) {
     socket.send(JSON.stringify(message));
@@ -70,11 +89,15 @@ function send(message: ClientMessage) {
 }
 
 function sendActivity() {
-  const activity = getActivity();
-  send({
-    type: "leetcode:status",
-    leetcodeProblem: activity.leetcodeProblem,
+  void isActivitySharingEnabled().then((enabled) => {
+    if (!enabled) return;
+    const activity = getActivity();
+    send({
+      type: "leetcode:status",
+      leetcodeProblem: activity.leetcodeProblem,
+    });
   });
+  const activity = getActivity();
   writeState({
     connected: socket?.readyState === WebSocket.OPEN,
     friends: [...friends.values()],
@@ -246,10 +269,12 @@ function disconnect() {
   writeState(EMPTY_PRESENCE);
 }
 
-// Connect while logged in with a LeetCode tab open; disconnect otherwise.
+// Keep presence connected while sharing is off so users can still see friends.
 async function sync() {
   const token = await getAccessToken();
-  const shouldConnect = token !== null && getActivity().onLeetcode;
+  const activitySharing = await isActivitySharingEnabled();
+  const shouldConnect =
+    token !== null && (!activitySharing || getActivity().onLeetcode);
 
   if (!shouldConnect) {
     if (socket || reconnectTimer) disconnect();
@@ -284,11 +309,22 @@ export function initPresenceConnection() {
     sendActivity();
     sync();
   });
+  void isActivitySharingEnabled().then(setActivityTracking);
 
   chrome.storage.onChanged.addListener((changes, areaName) => {
+    if (areaName === "local" && changes[PROFILE_STORAGE_KEY]) {
+      void isActivitySharingEnabled().then((enabled) => {
+        setActivityTracking(enabled);
+        // When sharing is re-enabled, publish current tab activity. The
+        // server keeps the websocket connected while sharing is off.
+        sendActivity();
+        sync();
+      });
+    }
     if (areaName !== "local" || !changes[AUTH_STORAGE_KEY]) return;
 
     if (!changes[AUTH_STORAGE_KEY].newValue) {
+      setActivityTracking(false);
       disconnect(); // signed out
       return;
     }

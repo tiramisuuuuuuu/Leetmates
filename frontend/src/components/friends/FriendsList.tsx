@@ -380,13 +380,14 @@ export default function FriendsList({
 
   const profile = useUserProfile();
   const canMatch = profile?.matchingPreference === "everyone";
+  const activitySharing = profile?.activitySharing !== false;
   const [openedFromMatch] = useState(
     () => useLobbyNav.getState().showMatchesOnOpen,
   );
   const clearShowMatches = useLobbyNav((state) => state.clearShowMatches);
   const matchesEnabled = useLobbyNav((state) => state.matchesEnabled);
   const toggleMatches = useLobbyNav((state) => state.toggleMatches);
-  const matchesActive = matchesEnabled && canMatch;
+  const matchesActive = matchesEnabled && canMatch && activitySharing;
   const matchesQuery = useMatches(matchesActive);
   const matchesSectionRef = useRef<HTMLDivElement>(null);
   const showToast = useToast((state) => state.showToast);
@@ -491,7 +492,7 @@ export default function FriendsList({
 
   return (
     <div className="absolute top-0 left-0 flex h-full w-full flex-col overflow-hidden bg-cream/80 text-start text-xs backdrop-blur-md">
-      <div className="relative flex flex-row items-center justify-between px-3 py-2">
+      <div className="relative flex flex-row items-center justify-between px-3 py-2 mr-1.5">
         <button
           onClick={closeModal}
           className="flex cursor-pointer flex-row items-center gap-1 rounded-full text-xs font-semibold text-ink-muted transition-colors hover:text-ink"
@@ -504,7 +505,13 @@ export default function FriendsList({
           {canMatch && (
             <button
               aria-pressed={matchesEnabled}
-              onClick={toggleMatches}
+              onClick={() => {
+                const turningOn = !matchesEnabled;
+                toggleMatches();
+                if (turningOn && activitySharing) {
+                  void matchesQuery.refetch();
+                }
+              }}
               className={`rounded-full border px-2 h-6 text-[10px] font-semibold cursor-pointer transition-colors ${matchesEnabled ? "bg-clay text-cream border-clay" : "bg-cream text-clay border-clay hover:bg-clay hover:text-cream"}`}
             >
               Suggest Matches: {matchesEnabled ? "On" : "Off"}
@@ -572,7 +579,7 @@ export default function FriendsList({
             </p>
             <p className="mt-1 max-w-56 text-[11px] leading-relaxed text-ink-muted">
               Add a friend to study together.
-              {profile?.matchingPreference === "everyone" &&
+              {profile?.matchingPreference === "everyone" && activitySharing &&
                 " Or hang out here and we’ll match you with a new Leetmate."}
             </p>
             <button
@@ -629,43 +636,50 @@ export default function FriendsList({
               </div>
             )}
 
-            {matchesActive && (
-              <div ref={matchesSectionRef}>
-                <MenuHeading
-                  label="Suggested Matches"
-                  count={matchesQuery.data?.length ?? 0}
+          </div>
+        )}
+        {connected && matchesEnabled && canMatch && (
+          <div
+            ref={matchesSectionRef}
+            className="flex flex-col px-3 pb-2"
+          >
+            <MenuHeading
+              label="Suggested Matches"
+              count={matchesQuery.data?.length ?? 0}
+            />
+            {!activitySharing ? (
+              <p className="my-2 rounded-lg border border-clay/20 bg-cream-muted/70 px-3 py-2 text-[10px] leading-relaxed text-ink-muted">
+                Suggested matches are unavailable while activity sharing is
+                off. Turn it on in Settings to participate and receive
+                suggestions.
+              </p>
+            ) : matchesQuery.isFetching ? (
+              <p className="py-2 px-1 text-ink/50">Finding matches…</p>
+            ) : matchesQuery.isError ? (
+              <p className="py-2 px-1 text-red-600">Could not load matches.</p>
+            ) : matchesQuery.data?.length ? (
+              matchesQuery.data.map((match) => (
+                <MatchRow
+                  key={match.id}
+                  match={match}
+                  assetPrefix={assetPrefix}
+                  onSendRequest={sendFriendRequest}
                 />
-                {matchesQuery.isLoading ? (
-                  <p className="py-2 px-1 text-ink/50">Finding matches…</p>
-                ) : matchesQuery.isError ? (
-                  <p className="py-2 px-1 text-red-600">
-                    Could not load matches.
-                  </p>
-                ) : matchesQuery.data?.length ? (
-                  matchesQuery.data.map((match) => (
-                    <MatchRow
-                      key={match.id}
-                      match={match}
-                      assetPrefix={assetPrefix}
-                      onSendRequest={sendFriendRequest}
-                    />
-                  ))
-                ) : (
-                  <div
-                    aria-live="polite"
-                    className="my-2 flex flex-col items-center rounded-lg border border-dashed border-clay/30 bg-cream-muted/70 px-3 py-4 text-center"
-                  >
-                    <span className="mb-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-clay/10 text-clay">
-                      <HiSparkles size={14} />
-                    </span>
-                    <p className="text-[11px] font-semibold text-ink">
-                      No study buddies at the café yet
-                    </p>
-                    <p className="mt-1 max-w-52 text-[10px] leading-relaxed text-ink-muted">
-                      Keep your seat warm. New Leetmates may join soon.
-                    </p>
-                  </div>
-                )}
+              ))
+            ) : (
+              <div
+                aria-live="polite"
+                className="my-2 flex flex-col items-center rounded-lg border border-dashed border-clay/30 bg-cream-muted/70 px-3 py-4 text-center"
+              >
+                <span className="mb-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-clay/10 text-clay">
+                  <HiSparkles size={14} />
+                </span>
+                <p className="text-[11px] font-semibold text-ink">
+                  No study buddies at the café yet
+                </p>
+                <p className="mt-1 max-w-52 text-[10px] leading-relaxed text-ink-muted">
+                  Keep your seat warm. New Leetmates may join soon.
+                </p>
               </div>
             )}
           </div>

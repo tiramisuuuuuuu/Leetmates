@@ -1,11 +1,9 @@
 import { type ReactNode } from "react";
-import type { Profile } from "../../types/profile";
 import {
   IoLocationOutline,
   IoMailOutline,
   IoPersonOutline,
 } from "react-icons/io5";
-import { SiLeetcode } from "react-icons/si";
 import CountryDropdown from "../complete-profile/CountryDropdown";
 import Dropdown from "../complete-profile/Dropdown";
 import { FaGraduationCap } from "react-icons/fa6";
@@ -40,10 +38,8 @@ const inputClass =
   "disabled:bg-ink/[0.04] disabled:text-ink-muted";
 
 export function AccountDetailsForm({
-  profile,
   editing,
 }: {
-  profile: Profile;
   editing?: boolean;
 }) {
   const session = useAuth((state) => state.session);
@@ -72,14 +68,6 @@ export function AccountDetailsForm({
         />
       </Field>
 
-      <Field label="LeetCode" icon={<SiLeetcode size={12} />}>
-        <input
-          type="text"
-          value={profile.leetcodeId}
-          disabled
-          className={inputClass}
-        />
-      </Field>
     </div>
   );
 }

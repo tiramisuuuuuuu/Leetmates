@@ -4,7 +4,6 @@ import {
   IoLockClosedOutline,
   IoPersonOutline,
 } from "react-icons/io5";
-import { SiLeetcode } from "react-icons/si";
 import { useToast } from "../../store/toastStore";
 import { signUpNewUser } from "../../api/supabase";
 import { apiFetch } from "../../api/apiHelper";
@@ -16,14 +15,13 @@ export default function Register({
   onSwitchToLogin: () => void;
 }) {
   const [email, setEmail] = useState("");
-  const [leetcodeUsername, setLeetcodeUsername] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const showToast = useToast((state) => state.showToast);
 
   const handleSignUp = async () => {
-    if (!email || !password || !confirmPassword || !leetcodeUsername) {
+    if (!email || !password || !confirmPassword || !displayName.trim()) {
       showToast("error", "Please fill in all fields");
       return;
     }
@@ -45,8 +43,7 @@ export default function Register({
       const response = await apiFetch("/users/create", {
         method: "POST",
         body: JSON.stringify({
-          username: displayName,
-          leetcodeId: leetcodeUsername,
+          username: displayName.trim(),
         }),
       });
       //   eslint-disable-next-line @typescript-eslint/no-throw-literal
@@ -93,17 +90,6 @@ export default function Register({
           placeholder="Email address"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          className="w-full min-w-0 bg-transparent text-xs text-ink placeholder:text-ink-muted outline-none"
-        />
-      </div>
-
-      <div className="flex items-center gap-2 bg-cream-muted border border-ink/30 rounded-md px-2.5 py-0.5">
-        <SiLeetcode size={14} className="shrink-0 text-ink-muted opacity-70" />
-        <input
-          type="text"
-          placeholder="LeetCode username"
-          value={leetcodeUsername}
-          onChange={(e) => setLeetcodeUsername(e.target.value)}
           className="w-full min-w-0 bg-transparent text-xs text-ink placeholder:text-ink-muted outline-none"
         />
       </div>

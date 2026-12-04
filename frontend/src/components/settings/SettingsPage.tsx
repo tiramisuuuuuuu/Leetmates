@@ -5,6 +5,7 @@ import {
   IoIosNotificationsOutline,
 } from "react-icons/io";
 import { TbSunMoon } from "react-icons/tb";
+import { IoEyeOutline } from "react-icons/io5";
 import Notifications from "./Notifications";
 import {
   IoDocumentTextOutline,
@@ -14,6 +15,7 @@ import {
 import { useAssetPrefix } from "../../store/assetPrefixStore";
 import ContactTeam from "./ContactTeam";
 import DeleteAccount from "./DeleteAccount";
+import ActivitySharing from "./ActivitySharing";
 import { useAuth } from "../../store/authStore";
 import { useToast } from "../../store/toastStore";
 import { apiFetch } from "../../api/apiHelper";
@@ -89,7 +91,7 @@ export default function SettingsPage({
   return (
     <div className="absolute top-0 left-0 w-full h-full bg-cream/80 backdrop-blur-md flex flex-col text-xs text-start overflow-hidden">
       {/* menu board header */}
-      <div className="relative flex flex-row justify-between items-center py-2 px-3 h-[45px]">
+      <div className="relative flex flex-row justify-between items-center py-2 px-3 h-[45px] mr-1.5">
         <button
           onClick={() => {
             if (isMainPage) {
@@ -140,6 +142,12 @@ export default function SettingsPage({
               onClick={() => setSubpage("Contact the Team")}
             />
             <SettingButton
+              icon={<IoEyeOutline size={20} />}
+              header="Activity Sharing"
+              subheader="Choose what friends can see"
+              onClick={() => setSubpage("Activity Sharing")}
+            />
+            <SettingButton
               icon={<IoTrashOutline size={20} />}
               header="Delete Account"
               subheader="Permanently delete your account and data"
@@ -149,6 +157,7 @@ export default function SettingsPage({
         )}
 
         {subpage === "Notifications" && <Notifications />}
+        {subpage === "Activity Sharing" && <ActivitySharing />}
         {subpage === "Contact the Team" && <ContactTeam />}
         {subpage === "Delete Account" && (
           <DeleteAccount

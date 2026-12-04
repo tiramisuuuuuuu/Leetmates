@@ -16,11 +16,11 @@ export const usersTable = pgTable(
   {
     id: uuid().primaryKey(),
     username: varchar({ length: 255 }).notNull(),
-    leetcodeId: varchar({ length: 255 }).notNull(),
     countryCode: varchar({ length: 2 }),
     currentStatus: text(),
     lastSeen: timestamp('last_seen', { withTimezone: true }),
     matchingPreference: text().default('everyone'),
+    activitySharing: boolean().notNull().default(true),
     profilePath: text(),
     friendCode: text(),
 

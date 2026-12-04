@@ -30,6 +30,7 @@ export const chromeStorageAdapter = {
 };
 
 export const AUTH_STORAGE_KEY = "leetmates-auth";
+export const PROFILE_STORAGE_KEY = "leetmates-profile";
 
 export const hasChromeStorage = () =>
   typeof chrome !== "undefined" && !!chrome.storage?.local;

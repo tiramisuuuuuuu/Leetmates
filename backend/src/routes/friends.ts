@@ -375,6 +375,7 @@ async function getRequestorInfo(uid: string) {
       countryCode: usersTable.countryCode,
       currentStatus: usersTable.currentStatus,
       matchingPreference: usersTable.matchingPreference,
+      activitySharing: usersTable.activitySharing,
     })
     .from(usersTable)
     .where(eq(usersTable.id, uid))
@@ -414,6 +415,7 @@ async function getCandidateInfo(
       and(
         ne(usersTable.id, uid), // exclude self
         eq(usersTable.matchingPreference, 'everyone'), // only include users who are open to matching with everyone
+        eq(usersTable.activitySharing, true), // only include users who share their activity
         or(...matchConditions), // match any profile fields the requester has provided
         notExists(
           // exclude existing friends
@@ -469,6 +471,7 @@ friendRoutes.get('/matches', async (c) => {
   if (!requester) return c.text('User not found', 404);
   if (
     requester.matchingPreference !== 'everyone' ||
+    !requester.activitySharing ||
     (!requester.countryCode && !requester.currentStatus)
   )
     return c.json([], 200);

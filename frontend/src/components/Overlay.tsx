@@ -3,6 +3,7 @@ import Window from "./Window";
 import { useAssetPrefix } from "../store/assetPrefixStore";
 import { initAuth } from "../store/authStore";
 import { initPresence } from "../store/presenceStore";
+import { initProfileSync } from "../store/profileStore";
 
 export default function Overlay({
   assetPrefix = "/",
@@ -19,6 +20,8 @@ export default function Overlay({
   }, []);
 
   useEffect(() => initAuth(), []);
+
+  useEffect(() => initProfileSync(), []);
 
   useEffect(() => initPresence(), []);
 

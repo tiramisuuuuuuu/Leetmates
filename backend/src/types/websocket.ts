@@ -22,6 +22,7 @@ export interface WebsocketElement {
     { websocket: WSContext; leetcodeProblem: string | null }
   >;
   presence: FriendPresence;
+  activitySharing: boolean;
 }
 
 export interface PresenceSnapshot {

@@ -281,13 +281,14 @@ export default function FriendsCanvas() {
   const matchesEnabled = useLobbyNav((state) => state.matchesEnabled);
   const toggleMatches = useLobbyNav((state) => state.toggleMatches);
   const selfActivity = usePresence((state) => state.selfActivity);
+  const activitySharing = profile?.activitySharing !== false;
   const canMatch = profile?.matchingPreference === "everyone";
   const overlayOpen = useLobbyNav((state) => state.page !== null);
   const profileFormOpen = useProfileForm(
     (state) => state.showModal || state.showNotificationsModal,
   );
   const showMatchesToggle = canMatch && !overlayOpen && !profileFormOpen;
-  const matchesActive = matchesEnabled && canMatch;
+  const matchesActive = matchesEnabled && canMatch && activitySharing;
   const matches = useMatches(matchesActive);
   const openMatches = useLobbyNav((state) => state.openMatches);
   const presenceFriends = usePresence((state) => state.friends);
@@ -315,30 +316,33 @@ export default function FriendsCanvas() {
   // sanity check to ensure worldPositions, friends and matches agree
   const displayData = worldPositions.filter(
     ([uid]) =>
-      uid === "self" ||
+      (uid === "self" && activitySharing) ||
       matchById.has(uid) ||
       (Object.hasOwn(friends, uid) &&
         presenceById.get(uid)?.status !== undefined &&
         presenceById.get(uid)?.status !== "offline"),
   );
 
-  const matchesHint = !matchesActive
-    ? null
-    : matches.isLoading
-      ? "Finding matches…"
-      : matches.isError
-        ? "Could not load matches."
-        : matchById.size === 0
-          ? "No matches right now."
-          : null;
+  const matchesHint =
+    matchesEnabled && canMatch && !activitySharing
+      ? "Turn on activity sharing in Settings to participate in suggested matches."
+      : !matchesActive
+        ? null
+        : matches.isLoading
+          ? "Finding matches…"
+          : matches.isError
+            ? "Could not load matches."
+            : matchById.size === 0
+              ? "No matches right now."
+              : null;
 
   useEffect(() => {
-    if (profile && selfActivity.onLeetcode) {
+    if (profile && activitySharing && selfActivity.onLeetcode) {
       addUser("self");
     } else {
       removeUser("self");
     }
-  }, [profile, selfActivity.onLeetcode, addUser, removeUser]);
+  }, [profile, activitySharing, selfActivity.onLeetcode, addUser, removeUser]);
 
   useEffect(() => {
     const target = containerRef.current;
@@ -370,7 +374,13 @@ export default function FriendsCanvas() {
       {showMatchesToggle && (
         <div className="absolute z-20 top-2 left-2 flex flex-col items-start gap-1">
           <button
-            onClick={toggleMatches}
+            onClick={() => {
+              const turningOn = !matchesEnabled;
+              toggleMatches();
+              if (turningOn && activitySharing) {
+                void matches.refetch();
+              }
+            }}
             aria-pressed={matchesEnabled}
             className={`flex items-center gap-1 rounded-full border px-2 py-1 text-[10px] font-semibold cursor-pointer transition-colors ${matchesEnabled ? "bg-clay text-cream border-clay" : "bg-cream text-clay border-clay hover:bg-clay hover:text-cream"}`}
           >

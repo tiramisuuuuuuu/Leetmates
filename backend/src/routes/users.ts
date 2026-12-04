@@ -12,6 +12,7 @@ import { AppVariables } from '../types/variables';
 import { and, eq, or } from 'drizzle-orm';
 import { updateUserSchema } from '../types/user';
 import { DatabaseError } from 'pg';
+import { updateActivitySharing } from '../websocket/presence-handler';
 
 const userRoutes = new Hono<{ Variables: AppVariables }>();
 
@@ -27,7 +28,7 @@ function generateFriendCode(length = 8): string {
 userRoutes.post('/create', async (c) => {
   const id = c.get('uid');
   const body = await c.req.json();
-  const { username, leetcodeId } = body;
+  const { username } = body;
 
   const MAX_RETRIES = 5;
 
@@ -36,7 +37,7 @@ userRoutes.post('/create', async (c) => {
     try {
       const newUser = await db
         .insert(usersTable)
-        .values({ id, username, leetcodeId, friendCode })
+        .values({ id, username, friendCode })
         .returning();
 
       return c.json(newUser, 201);
@@ -55,7 +56,7 @@ userRoutes.post('/create', async (c) => {
 
   const newUser = await db
     .insert(usersTable)
-    .values({ id, username, leetcodeId })
+    .values({ id, username })
     .returning();
 
   return c.json(newUser, 201);
@@ -79,6 +80,10 @@ userRoutes.post('/update', async (c) => {
 
   if (!user) {
     return c.text('Database error', 400);
+  }
+
+  if (typeof parsed.data.activitySharing === 'boolean') {
+    await updateActivitySharing(id, parsed.data.activitySharing);
   }
 
   return c.json(user, 200);
@@ -249,11 +254,11 @@ userRoutes.get('/', async (c) => {
   const [user] = await db
     .select({
       username: usersTable.username,
-      leetcodeId: usersTable.leetcodeId,
       profilePath: usersTable.profilePath,
       countryCode: usersTable.countryCode,
       currentStatus: usersTable.currentStatus,
       matchingPreference: usersTable.matchingPreference,
+      activitySharing: usersTable.activitySharing,
       friendCode: usersTable.friendCode,
     })
     .from(usersTable)
