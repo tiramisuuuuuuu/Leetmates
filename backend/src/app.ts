@@ -10,7 +10,10 @@ import pushRoutes from './routes/push';
 const app = new Hono();
 console.log('Started backend server.');
 
-app.use('*', cors());
+const corsMiddleware = cors();
+app.use('*', (c, next) =>
+  c.req.path === '/ws' ? next() : corsMiddleware(c, next)
+);
 
 app.use('*', async (c, next) => {
   console.log(c.req.method, c.req.path);
@@ -19,12 +22,16 @@ app.use('*', async (c, next) => {
 
 // Skip auth middleware for the /ws route (handled separately in ws.ts)
 app.use('*', (c, next) =>
-  c.req.path === '/ws' ? next() : authMiddleware(c, next)
+  c.req.path === '/ws' || c.req.path === '/healthz'
+    ? next()
+    : authMiddleware(c, next)
 );
 
 app.get('/', (c) => {
   return c.text('Hello Hono!');
 });
+
+app.get('/healthz', (c) => c.json({ status: 'ok' }));
 
 app.route('/users', userRoutes);
 
