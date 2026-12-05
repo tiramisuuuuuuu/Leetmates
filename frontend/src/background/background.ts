@@ -85,7 +85,7 @@ self.addEventListener("push", (event) => {
 
       const notificationId = await chrome.notifications.create({
         type: "basic",
-        iconUrl: chrome.runtime.getURL("lmlogo.png"),
+        iconUrl: chrome.runtime.getURL("icons/icon128.png"),
         title: data.title ?? "Leetmates",
         message: data.body ?? "Test notification",
       });

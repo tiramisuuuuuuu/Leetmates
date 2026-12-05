@@ -10,7 +10,16 @@ import pushRoutes from './routes/push';
 const app = new Hono();
 console.log('Started backend server.');
 
-const corsMiddleware = cors();
+// Only the published extension (plus any dev builds listed in
+// CORS_EXTRA_ORIGINS, comma-separated) may call the API from a browser.
+const allowedOrigins = [
+  'chrome-extension://choipjkchafecfeidphjbejpbingkpcj',
+  ...(process.env.CORS_EXTRA_ORIGINS ?? '')
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean),
+];
+const corsMiddleware = cors({ origin: allowedOrigins });
 app.use('*', (c, next) =>
   c.req.path === '/ws' ? next() : corsMiddleware(c, next)
 );

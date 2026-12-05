@@ -125,7 +125,7 @@ export default function SettingsPage({
               header="Terms and Conditions"
               subheader="Read our terms of use"
               onClick={() =>
-                window.open(assetPrefix + "TermsAndConditions.pdf")
+                window.open(assetPrefix + "LeetmatesTermsAndConditions.pdf")
               }
             />
             <SettingButton
