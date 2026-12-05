@@ -1,6 +1,6 @@
 {
   "name": "Leetmates",
-  "description": "Leetmates turns your browser into a real-time coding lobby, bringing your friends and coding activity directly to the LeetCode pages you already use.",
+  "description": "Stay accountable on LeetCode by connecting with friends, sharing coding activity, and seeing who's online and practicing.",
   "version": "1.0.1",
   "manifest_version": 3,
   "icons": {
